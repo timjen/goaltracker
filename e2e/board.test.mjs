@@ -360,3 +360,20 @@ test('on Android the export is shared as a text file, which Chrome accepts', asy
   assert.doesNotMatch(await page.locator('dialog[open]').textContent(), /nicht erkannt|Fehler/i);
   await ctx.close();
 });
+
+test('another day can be chosen in the card on desktop and phone', async () => {
+  for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+    const ctx = await browser.newContext({ viewport }), page = await ctx.newPage();
+    await page.clock.setFixedTime(new Date('2027-03-10T12:00:00')); // on 1 January there is no other day
+    await page.goto(base + '/');
+    await goals(page, 1);
+    await page.evaluate(() => { board().started = true; S.setup = false; render(); openCard(live(board())[0].id); });
+    await page.locator('[data-k=danderer]').click();
+    await page.locator('#tag').fill('2027-03-05');
+    await page.locator('#tag').dispatchEvent('change');
+    assert.doesNotMatch(await page.locator('body').innerText(), /\[object /);
+    await page.locator('[data-k=add]').click();
+    assert.deepEqual(await page.evaluate(() => Object.values(board().entries).map((e) => e.d)), ['2027-03-05'], `width ${viewport.width}`);
+    await ctx.close();
+  }
+});

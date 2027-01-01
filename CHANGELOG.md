@@ -1,6 +1,12 @@
 # Changelog
 
-## Unveröffentlicht
+## v0.8.2 – 2027-01-02
+
+Keine Handarbeit auf puma nötig.
+
+- Behoben: Am Desktop erschien bei „Anderer Tag“ statt des Datumsfelds der Text „[object HTMLLabelElement],[object HTMLInputElement]“. Der Tag ließ sich dort nicht wählen
+
+## v0.8.1 – 2027-01-02
 
 Keine Handarbeit auf puma nötig.
 
