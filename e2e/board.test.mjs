@@ -64,6 +64,20 @@ test('size can change before the first entry and keeps the goals in order', asyn
   assert.match(await page.locator('main.setup').textContent(), /nur vor dem ersten Eintrag/);
 });
 
+test('a full grid without free cell is allowed when the goals need it', async () => {
+  const page = await device();
+  await goals(page, 9);
+  assert.equal(await page.locator('[data-k=sz3]').isDisabled(), false, '9 goals fit a 3x3 grid without free cell');
+  await page.locator('[data-k=sz3]').click();
+  assert.deepEqual(await state(page), { size: 3, free: [], goals: [0, 1, 2, 3, 4, 5, 6, 7, 8], entries: 0, setup: true });
+  assert.match(await page.locator('.s-t').textContent(), /9 von 9 Feldern/);
+  await page.locator('[data-k=sz5]').click();
+  assert.deepEqual((await state(page)).free, [12], 'the centre star comes back when there is room');
+  await goals(page, 0);
+  await page.evaluate(() => { const b = board(); b.goals.goal09aa = { id: 'goal09aa', pos: 10, name: 'Zehn', unit: '', step: 1, target: 1, color: 0, icon: 'star', at: Date.now() }; render(); });
+  assert.equal(await page.locator('[data-k=sz3]').isDisabled(), true, '10 goals do not fit 3x3');
+});
+
 test('free cells are chosen freely, one cell always stays for a goal', async () => {
   const page = await device();
   await page.locator('[data-k=sz3]').click();
