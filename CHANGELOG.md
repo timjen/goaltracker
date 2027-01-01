@@ -2,6 +2,15 @@
 
 ## Unveröffentlicht
 
+Keine Handarbeit auf puma nötig. Geräte mit der alten Seite zeigen nach dem Update „Bitte lade die Seite neu“, bis sie die neue Version geladen haben.
+
+- Größe 3×3, 4×4 oder 5×5 und frei wählbare Freifelder, einstellbar in der Einrichtung bis zum ersten Eintrag
+- „Alle Einträge löschen“ und „Bingo neu anfangen“ unter „Mehr“, beide mit „Rückgängig“ und über den Abgleich auf allen Geräten
+- „Als Vorlage teilen“: eine Datei mit Titel, Größe, Freifeldern, Farbpalette und Zielen, ohne Einträge. „Datei importieren“ lädt sie in ein Bingo ohne Einträge
+- Stand-Version `v` steigt auf 2 (neue Felder `size`, `free`, `layoutAt`). Stände und Export-Dateien mit `v: 1` liest die App weiter
+
+## v0.3.0 – 2027-01-01
+
 Keine Handarbeit auf puma nötig.
 
 - Abgleich im Browser unter „Mehr“: einrichten per Link (`#sync=`), Eingabe oder QR-Code, automatisch nach Änderungen, beim Start, beim Zurückkehren, wenn das Gerät wieder online ist, und auf Knopfdruck

@@ -1,6 +1,6 @@
 # Goaltracker
 
-Dein 5x5-Bingo für die Ziele des Jahres. Ziele und Einträge liegen im Browser des Geräts. Konten gibt es nicht. Ein kleiner Server liefert die Seite aus. Wer vom Betreiber einen Schlüssel bekommt, gleicht sein Bingo verschlüsselt zwischen seinen Geräten ab. Der Server kann die Daten nicht lesen.
+Dein Bingo für die Ziele des Jahres, 3×3, 4×4 oder 5×5 mit frei wählbaren Freifeldern. Ziele und Einträge liegen im Browser des Geräts. Konten gibt es nicht. Ein kleiner Server liefert die Seite aus. Wer vom Betreiber einen Schlüssel bekommt, gleicht sein Bingo verschlüsselt zwischen seinen Geräten ab. Der Server kann die Daten nicht lesen.
 
 ## Lokal starten
 
@@ -47,7 +47,7 @@ Name (bis 60 Zeichen) und Notiz (bis 200 Zeichen) sind freier Text für den Betr
 | `secrets.local/` | Token-Liste mit dem Test-Token für den Laptop |
 | `compose*.yml` | Compose-Dateien, je Betriebsart eine |
 | `e2e/` | Browser-Tests für den Abgleich (Playwright) |
-| `docs/` | Threat Model, später Betrieb |
+| `docs/` | Threat Model, Betrieb auf puma (`betrieb.md`) |
 
 Die Compose-Dateien heißen wie auf dem Zielserver puma (`compose.yml` mit `name:` in der ersten Zeile), nicht `docker-compose.yml`. `COMPOSE_FILE` in der `.env` wählt die Betriebsart:
 
@@ -129,5 +129,7 @@ Der Abgleich läuft beim Start, drei Sekunden nach jeder Änderung, beim Zurück
 ## Zwischen Geräten übertragen
 
 Unter „Mehr“ die Datei schicken oder speichern und auf dem anderen Gerät „Datei importieren“ wählen. Beide Stände werden zusammengeführt, nichts zählt doppelt, bei Unterschieden gilt die neuere Änderung. Die Export-Datei enthält Ziele und Notizen lesbar.
+
+„Als Vorlage teilen“ unter „Mehr“ erzeugt eine Datei nur mit Titel, Größe, Freifeldern, Farbpalette und Zielen. Wer sie über „Datei importieren“ lädt, bekommt ein neues Bingo mit diesen Zielen und ohne Einträge. Das geht nur in ein Bingo, das noch keine Einträge hat.
 
 Schrift und Symbole stehen unter freien Lizenzen, siehe `LIZENZEN.txt`.
