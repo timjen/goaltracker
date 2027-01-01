@@ -1,5 +1,7 @@
-# Laptop: reachable on 127.0.0.1 only
+# Laptop: reachable on 127.0.0.1 only, with the fixed test token
 services:
   goaltracker:
     ports:
       - "127.0.0.1:${GOALTRACKER_HOST_PORT:-8080}:8080"
+    volumes:
+      - ./secrets.local:/config:ro

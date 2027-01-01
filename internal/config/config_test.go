@@ -12,7 +12,8 @@ func TestDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.Host != "" || c.Port != 8080 || c.Version != "dev" || c.Addr() != ":8080" {
+	if c.Host != "" || c.Port != 8080 || c.Version != "dev" || c.Addr() != ":8080" ||
+		c.DBPath != "/data/goaltracker.db" || c.TokensFile != "/config/tokens.txt" || c.MaxBlob != 4<<20 || c.PurgeDays != 30 || c.Origin() != "" {
 		t.Fatalf("unexpected defaults: %+v", c)
 	}
 }
@@ -22,16 +23,19 @@ func TestValid(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.Host != "gt.tim.j6n.eu" || c.Port != 9000 || c.Version != "v0.1.0" {
+	if c.Host != "gt.tim.j6n.eu" || c.Port != 9000 || c.Version != "v0.1.0" || c.Origin() != "https://gt.tim.j6n.eu" {
 		t.Fatalf("unexpected config: %+v", c)
 	}
 }
 
 func TestErrorsNameVariableNotValue(t *testing.T) {
 	cases := map[string]map[string]string{
-		"GOALTRACKER_HOST":    {"GOALTRACKER_HOST": "https://secret-value.example/"},
-		"GOALTRACKER_PORT":    {"GOALTRACKER_PORT": "secret-value"},
-		"GOALTRACKER_VERSION": {"GOALTRACKER_VERSION": "secret value<script>"},
+		"GOALTRACKER_HOST":       {"GOALTRACKER_HOST": "https://secret-value.example/"},
+		"GOALTRACKER_PORT":       {"GOALTRACKER_PORT": "secret-value"},
+		"GOALTRACKER_VERSION":    {"GOALTRACKER_VERSION": "secret value<script>"},
+		"GOALTRACKER_MAX_BLOB":   {"GOALTRACKER_MAX_BLOB": "secret"},
+		"GOALTRACKER_PURGE_DAYS": {"GOALTRACKER_PURGE_DAYS": "0"},
+		"GOALTRACKER_DB_PATH":    {"GOALTRACKER_DB_PATH": "secret.db"},
 	}
 	for name, m := range cases {
 		_, err := Load(env(m))

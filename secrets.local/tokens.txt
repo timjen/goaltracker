@@ -1,0 +1,4 @@
+# Laptop only. Test token: 00000000-0000-4000-8000-000000000000
+# Link: http://127.0.0.1:8080/#sync=00000000-0000-4000-8000-000000000000
+# The app refuses to start when GOALTRACKER_HOST is set and this line is present.
+97006bc10d89c9f536c07ab9f302f21e783dfc81eebee88e3c006e3a43fee194  Testnutzer
