@@ -4,6 +4,13 @@
 
 Keine Handarbeit auf puma nötig.
 
+- Behoben: „Ans andere Gerät schicken“ funktionierte auf Android nicht. Chrome lehnt `.json`-Dateien beim Teilen mit `NotAllowedError` ab. Auf Android teilt die App die Datei jetzt als `.txt`, der Import liest sie genauso
+- Schlägt das Teilen fehl, erscheint statt einer kurzen Meldung ein Dialog. Er nennt die Meldung des Browsers und speichert die Datei erst auf Wunsch. Die kurze Meldung war auf dem Handy vom Download-Dialog verdeckt und verschwand nach drei Sekunden
+
+## v0.8.0 – 2027-01-02
+
+Keine Handarbeit auf puma nötig.
+
 - Unter „Mehr“ erklärt „Fragen und Antworten“ alle Funktionen der App, mit Bildern fürs Handy und für den Desktop. Die Einrichtung eines neuen Bingos verlinkt die Hilfe ebenfalls
 - Lehnt das Handy das Teilen ab, speichert die App die Datei wie bisher, sagt das jetzt aber und nennt den Grund. Vorher sah „Ans andere Gerät schicken“ dann aus wie „Als Datei speichern“
 

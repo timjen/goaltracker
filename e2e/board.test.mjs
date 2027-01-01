@@ -326,13 +326,37 @@ test('a failed share saves the file and says why', async () => {
   await page.goto(base + '/');
   await goals(page, 3);
   await page.evaluate(() => { board().started = true; S.setup = false; S.tab = 'mehr'; render(); });
-  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('[data-k=sh]').click()]);
+  await page.locator('[data-k=sh]').click();
+  const d = page.locator('dialog[open]');
+  assert.match(await d.textContent(), /Teilen hat nicht geklappt.*NotAllowedError – Permission denied \(application\/json\)/);
+  const [dl] = await Promise.all([page.waitForEvent('download'), d.getByRole('button', { name: 'Datei speichern' }).click()]);
   assert.match(dl.suggestedFilename(), /^goaltracker-.*\.json$/);
-  assert.match(await page.locator('.toast').textContent(), /Teilen hat nicht geklappt \(NotAllowedError\)/);
   await page.evaluate(() => { navigator.share = () => Promise.reject(new DOMException('', 'AbortError')); });
   let saved = false; page.on('download', () => { saved = true; });
   await page.locator('[data-k=sh]').click();
   await page.waitForTimeout(300);
   assert.equal(saved, false, 'cancelling the share menu saves nothing');
+  await ctx.close();
+});
+
+test('on Android the export is shared as a text file, which Chrome accepts', async () => {
+  const ctx = await browser.newContext({ userAgent: 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36' }), page = await ctx.newPage();
+  await page.addInitScript(() => {
+    // Like Chrome on Android: canShare says yes to everything, share refuses files outside its list.
+    navigator.canShare = () => true;
+    navigator.share = (d) => { window.shared = d.files.map((f) => f.name + ' ' + f.type); return /\.txt$/.test(d.files[0].name) ? Promise.resolve() : Promise.reject(new DOMException('Permission denied', 'NotAllowedError')); };
+  });
+  await page.goto(base + '/');
+  await goals(page, 3);
+  await page.evaluate(() => { board().started = true; S.setup = false; S.tab = 'mehr'; render(); });
+  await page.locator('[data-k=sh]').click();
+  await page.waitForFunction(() => window.shared);
+  assert.match((await page.evaluate(() => window.shared))[0], /^goaltracker-.*\.txt text\/plain$/);
+  assert.equal(await page.locator('dialog[open]').count(), 0, 'no error');
+  // The shared text file imports like the JSON file.
+  const text = await page.evaluate(() => exportText());
+  const file = join(dir, 'export.txt'); writeFileSync(file, text);
+  await pick(page, () => page.locator('[data-k=im]').click(), file);
+  assert.doesNotMatch(await page.locator('dialog[open]').textContent(), /nicht erkannt|Fehler/i);
   await ctx.close();
 });
