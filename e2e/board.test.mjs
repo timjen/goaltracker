@@ -24,7 +24,7 @@ after(async () => { await browser?.close(); rmSync(dir, { recursive: true, force
 const freePort = () => new Promise((ok) => { const s = createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => ok(p)); }); });
 beforeEach(async () => {
   const port = await freePort();
-  srv = spawn(bin, [], { env: { ...process.env, GOALTRACKER_PORT: String(port), GOALTRACKER_DB_PATH: join(dir, `db-${port}.sqlite`), GOALTRACKER_TOKENS_FILE: join(dir, 'tokens.txt') }, stdio: ['ignore', 'ignore', 'pipe'] });
+  srv = spawn(bin, [], { env: { ...process.env, GOALTRACKER_VERSION: 'v0.5.2', GOALTRACKER_PORT: String(port), GOALTRACKER_DB_PATH: join(dir, `db-${port}.sqlite`), GOALTRACKER_TOKENS_FILE: join(dir, 'tokens.txt') }, stdio: ['ignore', 'ignore', 'pipe'] });
   srv.logs = ''; srv.stderr.on('data', (d) => { srv.logs += d; });
   base = `http://127.0.0.1:${port}`;
   for (let i = 0; i < 100; i++) { try { if ((await fetch(base + '/api/health')).ok) return; } catch { /* not up yet */ } await new Promise((r) => setTimeout(r, 50)); }
@@ -194,7 +194,7 @@ test('a smaller grid from a device behind never removes goals', async () => {
     srv.kill(); srv = null;
     // fresh server for the second round
     const port = await freePort();
-    srv = spawn(bin, [], { env: { ...process.env, GOALTRACKER_PORT: String(port), GOALTRACKER_DB_PATH: join(dir, `db-${port}.sqlite`), GOALTRACKER_TOKENS_FILE: join(dir, 'tokens.txt') }, stdio: 'ignore' });
+    srv = spawn(bin, [], { env: { ...process.env, GOALTRACKER_VERSION: 'v0.5.2', GOALTRACKER_PORT: String(port), GOALTRACKER_DB_PATH: join(dir, `db-${port}.sqlite`), GOALTRACKER_TOKENS_FILE: join(dir, 'tokens.txt') }, stdio: 'ignore' });
     base = `http://127.0.0.1:${port}`;
     for (let i = 0; i < 100; i++) { try { if ((await fetch(base + '/api/health')).ok) break; } catch { /* not up yet */ } await new Promise((r) => setTimeout(r, 50)); }
   }
@@ -218,4 +218,30 @@ test('the own bingo can replace a different one on the server', async () => {
   await a.locator('dialog[open]', { hasText: 'Anderes Bingo auf dem Server' }).getByRole('button', { name: 'Stand vom Server übernehmen' }).click();
   await st;
   assert.deepEqual(await a.evaluate(() => live(board()).map((g) => g.name)), ['Von B']);
+});
+
+test('a newer version on the server is announced, an older one is not', async () => {
+  const ctx = await browser.newContext(), page = await ctx.newPage();
+  let served = 'v0.5.3';
+  await page.route('**/api/health', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ status: 'ok', version: served }) }));
+  await page.goto(base + '/');
+  await goals(page, 1);
+  await page.evaluate(() => { board().started = true; S.setup = false; render(); });
+  const note = page.locator('[data-k=newver]');
+  await note.waitFor();
+  assert.match(await note.textContent(), /neue Version des Goaltrackers \(v0\.5\.3\)/);
+  await page.evaluate(() => { S.tab = 'mehr'; render(); });
+  assert.match(await page.locator('.ver').textContent(), /Version v0\.5\.2, auf dem Server v0\.5\.3/);
+
+  served = 'v0.5.2';
+  await Promise.all([page.waitForEvent('load'), page.locator('[data-k=newver2]').click()]);
+  await page.waitForFunction(() => versionAt > 0);
+  await page.waitForTimeout(300);
+  assert.equal(await page.locator('[data-k=newver]').count(), 0, 'after the reload the versions match');
+
+  served = 'v0.5.1';
+  await page.evaluate(() => checkVersion(true));
+  await page.waitForTimeout(300);
+  assert.equal(await page.evaluate(() => S.newer), '', 'an older server version is no reason to reload');
+  await ctx.close();
 });
