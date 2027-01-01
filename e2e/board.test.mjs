@@ -326,9 +326,11 @@ test('a failed share saves the file and says why', async () => {
   await page.goto(base + '/');
   await goals(page, 3);
   await page.evaluate(() => { board().started = true; S.setup = false; S.tab = 'mehr'; render(); });
-  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('[data-k=sh]').click()]);
+  await page.locator('[data-k=sh]').click();
+  const d = page.locator('dialog[open]');
+  assert.match(await d.textContent(), /Teilen hat nicht geklappt.*NotAllowedError – Permission denied \(application\/json\)/);
+  const [dl] = await Promise.all([page.waitForEvent('download'), d.getByRole('button', { name: 'Datei speichern' }).click()]);
   assert.match(dl.suggestedFilename(), /^goaltracker-.*\.json$/);
-  assert.match(await page.locator('.toast').textContent(), /Teilen hat nicht geklappt \(NotAllowedError\)/);
   await page.evaluate(() => { navigator.share = () => Promise.reject(new DOMException('', 'AbortError')); });
   let saved = false; page.on('download', () => { saved = true; });
   await page.locator('[data-k=sh]').click();

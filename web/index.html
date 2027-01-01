@@ -519,7 +519,9 @@ async function shareOrSave(f, title, save) {
   if (!f) { save(); return false; }
   try { await navigator.share(title ? { files: [f], title } : { files: [f] }); return true; } catch (e) {
     if (e.name === 'AbortError') return false;
-    save(); toast('Teilen hat nicht geklappt (' + (e.name || 'Fehler') + '). Die Datei ist stattdessen gespeichert.'); return false;
+    // Ein Dialog statt einer Meldung: Er bleibt stehen, bis jemand ihn gelesen hat. Gespeichert wird erst danach.
+    if (await ask({ title: 'Teilen hat nicht geklappt', text: ['Der Browser hat das Teilen abgelehnt. Du kannst die Datei stattdessen speichern.', 'Meldung des Browsers: ' + (e.name || 'Fehler') + (e.message ? ' – ' + e.message : '') + ' (' + (f.type || 'ohne Typ') + ')'], ok: 'Datei speichern', cancel: 'Abbrechen' })) save();
+    return false;
   }
 }
 async function exportShare() { if (await shareOrSave(shareFile(), 'Goaltracker', exportSave)) exported(); }
