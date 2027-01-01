@@ -665,6 +665,7 @@ const isPC = () => matchMedia('(min-width: 900px)').matches;
 /* ---------- Ansicht: Bingo ---------- */
 function hints(b) {
   const out = [], sunday = add(monday(today()), parse(today()).getDay() === 0 ? 6 : -1), wk = monday(sunday);
+  if (S.newer) out.push(h('div', { class: 'note', 'data-k': 'newver' }, h('p', null, 'Es gibt eine neue Version des Goaltrackers (' + S.newer + '). Lade die Seite neu, damit du sie bekommst. Deine Daten bleiben erhalten.'), h('button', { class: 'btn', on: { click: updateApp } }, 'Neu laden')));
   if (!canSave) out.push(h('div', { class: 'note' }, h('p', null, 'Dein Browser speichert hier nichts. Das passiert in einer Vorschau oder im privaten Modus. Trag deine Ziele erst ein, wenn du die Seite richtig geöffnet hast.')));
   if (S.year !== thisYear() && db.boards[thisYear()]) out.push(h('div', { class: 'note' }, h('p', null, 'Du siehst das Jahr ' + S.year + '.'), h('button', { class: 'btn', on: { click: () => { S.year = thisYear(); S.card = null; render(); } } }, 'Zu ' + thisYear())));
   else if (S.year < thisYear()) out.push(h('div', { class: 'note' }, h('p', null, 'Ein neues Jahr hat begonnen.'), h('button', { class: 'btn', on: { click: () => startYear(thisYear()) } }, thisYear() + ' starten')));
@@ -973,9 +974,28 @@ function viewMore() {
     h('section', { class: 'sec' }, h('h2', null, 'Als Bild teilen'), h('p', null, 'Zeig deinen Freunden, wie weit du bist. Ob die Namen deiner Ziele zu sehen sind, entscheidest du.'), h('div', { class: 'acts' }, h('button', { class: 'btn alt', 'data-k': 'pic', on: { click: openPic } }, ui('image', 20), 'Bild erstellen'))),
     (years.length > 1 || next) ? h('section', { class: 'sec' }, h('h2', null, 'Jahre'), h('div', { class: 'acts' }, years.map((k) => h('button', { class: 'btn alt', 'aria-pressed': String(k === S.year), on: { click: () => startYear(k) } }, k + ': ' + doneCount(db.boards[k]) + ' von ' + totalOf(db.boards[k]))), next ? h('button', { class: 'btn alt', on: { click: () => startYear(next) } }, next + ' vorbereiten') : null)) : null,
     h('section', { class: 'sec' }, h('h2', null, 'Alles löschen'), h('p', null, 'Entfernt alle Ziele und Einträge von diesem Gerät. Deine Export-Dateien ' + (SY.t ? 'und der Stand auf dem Server bleiben.' : 'bleiben.')), h('div', { class: 'acts' }, h('button', { class: 'btn alt', on: { click: wipe } }, ui('trash', 20), 'Alle Daten löschen'))),
-    appVersion() && h('p', { class: 'ver' }, 'Version ' + appVersion()))];
+    appVersion() && h('p', { class: 'ver' }, 'Version ' + appVersion() + (S.newer ? ', auf dem Server ' + S.newer : '')), S.newer && h('div', { class: 'acts' }, h('button', { class: 'btn alt', 'data-k': 'newver2', on: { click: updateApp } }, 'Neu laden')))];
 }
 /* Die Version setzt der Server beim Ausliefern ein. Ohne Server bleibt der Platzhalter stehen, dann zeigt die App nichts an. */
+/* Neue Version auf dem Server: Die Seite auf dem Gerät kann aus dem Cache des Service Workers stammen.
+   Sie fragt beim Start, beim Zurückkehren und nach dem Wiederverbinden höchstens alle zehn Minuten /api/health. */
+const semver = (v) => { const m = /^v(\d+)\.(\d+)\.(\d+)$/.exec(v || ''); return m ? m.slice(1).map(Number) : null; };
+function newerThan(a, b) { const x = semver(a), y = semver(b); if (!x || !y) return false; for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; }
+let versionAt = 0;
+function checkVersion(force) {
+  if (!/^https?:$/.test(location.protocol) || (!force && Date.now() - versionAt < 6e5)) return;
+  versionAt = Date.now();
+  fetch('/api/health', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((j) => {
+    if (!j || j.status !== 'ok') return;
+    if (syncOk() && !SY.server) { SY.server = true; redrawSync(); }
+    const v = newerThan(j.version, appVersion()) ? j.version : '';
+    if (v !== S.newer) { S.newer = v; if (!editEl && !S.setup) render(); }
+  }).catch(() => {});
+}
+async function updateApp() {
+  try { const r = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (r) await r.update(); } catch (e) { /* ohne Service Worker */ }
+  location.reload();
+}
 function appVersion() { const m = $('meta[name=goaltracker-version]'), v = m ? m.content : ''; return /^[A-Za-z0-9._+-]{1,64}$/.test(v) && v !== '__VERSION__' ? v : ''; }
 async function wipe() {
   if (!(await ask({ title: 'Wirklich alles löschen?', text: ['Das lässt sich nicht rückgängig machen. Exportiere vorher, wenn du unsicher bist.'].concat(SY.t ? ['Dieses Gerät trennt sich dabei von der Server-Speicherung. Der Stand auf dem Server bleibt.'] : []), ok: 'Alles löschen', cancel: 'Abbrechen' }))) return;
@@ -1354,8 +1374,9 @@ function render() {
 }
 window.addEventListener('storage', (e) => { if (e.key === KEY) { const d = load(); db = d; applyTheme(); if (!editEl) render(); } if (e.key === SYNC) { syncLoad(); redrawSync(); } });
 window.addEventListener('hashchange', linkArrived);
-window.addEventListener('online', () => syncSoon(500));
+window.addEventListener('online', () => { syncSoon(500); checkVersion(true); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (SY.pending && !SY.busy) syncNow(); } else syncSoon(500); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S.last !== today()) { S.last = today(); if (!editEl) render(); } });
 S.last = today();
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && S.card && isPC() && !$('dialog[open]')) closeCard(); });
@@ -1366,7 +1387,7 @@ applyTheme(); dragInit(); render();
 if (arrived === 'bad') ask({ title: 'Link nicht erkannt', text: ['Der Link enthält keinen gültigen Schlüssel. Frag nach einem neuen Link.'], ok: 'Verstanden' });
 else if (arrived) connect(arrived);
 else syncSoon(300);
-if (syncOk() && !SY.t) fetch('/api/health', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((j) => { if (j && j.status === 'ok') { SY.server = true; redrawSync(); } }).catch(() => {});
+checkVersion(true);
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost') && window.top === window) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 </body>
