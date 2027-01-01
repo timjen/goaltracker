@@ -1,0 +1,157 @@
+// Browser tests for board size, free cells, reset and templates in web/index.html.
+// Run with: npm run e2e (builds the Go server and starts one per test).
+import { test, before, after, beforeEach, afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
+import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { chromium } from 'playwright';
+
+const root = new URL('..', import.meta.url).pathname;
+const [TEST] = JSON.parse(readFileSync(join(root, 'internal/tokens/testdata/vectors.json'), 'utf8'));
+let dir, bin, browser, srv, base;
+
+before(async () => {
+  dir = mkdtempSync(join(tmpdir(), 'gt-e2e-'));
+  bin = join(dir, 'goaltracker');
+  execFileSync('go', ['build', '-o', bin, './cmd/goaltracker'], { cwd: root, stdio: 'inherit' });
+  writeFileSync(join(dir, 'tokens.txt'), `${TEST.hash}  Test\n`);
+  browser = await chromium.launch();
+});
+after(async () => { await browser?.close(); rmSync(dir, { recursive: true, force: true }); });
+const freePort = () => new Promise((ok) => { const s = createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => ok(p)); }); });
+beforeEach(async () => {
+  const port = await freePort();
+  srv = spawn(bin, [], { env: { ...process.env, GOALTRACKER_PORT: String(port), GOALTRACKER_DB_PATH: join(dir, `db-${port}.sqlite`), GOALTRACKER_TOKENS_FILE: join(dir, 'tokens.txt') }, stdio: ['ignore', 'ignore', 'pipe'] });
+  srv.logs = ''; srv.stderr.on('data', (d) => { srv.logs += d; });
+  base = `http://127.0.0.1:${port}`;
+  for (let i = 0; i < 100; i++) { try { if ((await fetch(base + '/api/health')).ok) return; } catch { /* not up yet */ } await new Promise((r) => setTimeout(r, 50)); }
+  throw new Error('server did not start: ' + srv.logs);
+});
+afterEach(() => { srv.kill(); });
+
+async function device() { const ctx = await browser.newContext({ acceptDownloads: true }); const page = await ctx.newPage(); await page.goto(base + '/'); return page; }
+// A fresh board in setup with n goals on the first free slots.
+const goals = (page, n) => page.evaluate((n) => {
+  const y = thisYear(), b = board(); S.year = y;
+  slotsOf(b).slice(0, n).forEach((p, i) => { const id = 'goal' + String(i).padStart(2, '0') + 'aa'; b.goals[id] = { id, pos: p, name: 'Ziel ' + i, unit: '', step: 1, target: 3, color: i % 6, icon: 'star', at: Date.now() }; });
+  save(); render();
+}, n);
+const state = (page) => page.evaluate(() => { const b = board(); return { size: b.size, free: b.free, goals: live(b).map((g) => g.pos).sort((x, y) => x - y), entries: Object.values(b.entries).filter((e) => !e.gone).length, setup: !!document.querySelector('main.setup') }; });
+const pick = async (page, open, file) => { const [fc] = await Promise.all([page.waitForEvent('filechooser'), open()]); await fc.setFiles(file); await page.locator('dialog[open]').waitFor(); };
+const cells = (page) => page.locator('.grid > *').count();
+
+test('size can change before the first entry and keeps the goals in order', async () => {
+  const page = await device();
+  await goals(page, 7);
+  await page.locator('[data-k=sz4]').click();
+  assert.deepEqual(await state(page), { size: 4, free: [], goals: [0, 1, 2, 3, 4, 5, 6], entries: 0, setup: true });
+  assert.equal(await cells(page), 16);
+  assert.match(await page.locator('.s-t').textContent(), /7 von 16 Feldern/);
+  await page.locator('[data-k=sz3]').click();
+  assert.deepEqual(await state(page), { size: 3, free: [4], goals: [0, 1, 2, 3, 5, 6, 7], entries: 0, setup: true });
+  assert.equal(await cells(page), 9);
+  await goals(page, 0);
+  await page.evaluate(() => { const b = board(); b.goals.goal07aa = { id: 'goal07aa', pos: 8, name: 'Neun', unit: '', step: 1, target: 1, color: 0, icon: 'star', at: Date.now() }; render(); });
+  assert.equal(await page.locator('[data-k=sz3]').isDisabled(), false, 'current size stays selectable');
+  await page.locator('[data-k=sz5]').click();
+  assert.deepEqual((await state(page)).free, [12]);
+  await page.locator('[data-k=go]').click();
+  await page.evaluate(() => { addEntry(live(board())[0].id, today()); S.setup = true; render(); });
+  assert.equal(await page.locator('[data-k=sz3]').count(), 0, 'no size control after the first entry');
+  assert.match(await page.locator('main.setup').textContent(), /nur vor dem ersten Eintrag/);
+});
+
+test('free cells are chosen freely, one cell always stays for a goal', async () => {
+  const page = await device();
+  await page.locator('[data-k=sz3]').click();
+  await page.locator('[data-k=freemode]').click();
+  await page.locator('[data-p="0"]').click();
+  await page.locator('[data-p="8"]').click();
+  await page.locator('[data-p="4"]').click(); // the centre star becomes a cell again
+  assert.deepEqual((await state(page)).free, [0, 8]);
+  assert.match(await page.locator('.s-t').textContent(), /0 von 7 Feldern/);
+  for (const p of [1, 2, 3, 4, 5, 6]) await page.locator(`[data-p="${p}"]`).click();
+  await page.locator('[data-p="7"]').click();
+  assert.deepEqual((await state(page)).free, [0, 1, 2, 3, 4, 5, 6, 8], 'the last cell cannot become free');
+  await page.locator('[data-k=freemode]').click();
+  await page.locator('[data-p="7"]').click();
+  assert.equal(await page.locator('dialog[open]').count(), 1, 'the remaining cell opens the goal editor');
+});
+
+test('reset entries keeps goals, reset all empties the board, both undo', async () => {
+  const page = await device();
+  await goals(page, 3);
+  await page.locator('[data-k=go]').click();
+  await page.evaluate(() => { for (const g of live(board())) { addEntry(g.id, today()); addEntry(g.id, today()); } S.tab = 'mehr'; render(); });
+  await page.locator('[data-k=rse]').click();
+  await page.locator('dialog[open]').getByRole('button', { name: 'Einträge löschen' }).click();
+  assert.deepEqual(await state(page), { size: 5, free: [12], goals: [0, 1, 2], entries: 0, setup: false });
+  await page.locator('.toast button').click();
+  assert.equal((await state(page)).entries, 6);
+
+  await page.evaluate(() => { S.tab = 'mehr'; render(); });
+  await page.locator('[data-k=rsa]').click();
+  assert.match(await page.locator('dialog[open]').textContent(), /3 Ziele und 6 Einträge/);
+  await page.locator('dialog[open]').getByRole('button', { name: 'Neu anfangen' }).click();
+  assert.deepEqual(await state(page), { size: 5, free: [12], goals: [], entries: 0, setup: true });
+  await page.locator('.toast button').click();
+  const s = await state(page);
+  assert.deepEqual([s.goals, s.entries, s.setup], [[0, 1, 2], 6, false]);
+});
+
+test('reset reaches the other device through the sync', async () => {
+  const a = await device(), b = await device();
+  await goals(a, 2);
+  await a.evaluate(() => { board().started = true; S.setup = false; for (const g of live(board())) addEntry(g.id, today()); S.tab = 'mehr'; render(); });
+  for (const p of [a, b]) {
+    await p.evaluate((t) => { location.hash = 'sync=' + t; }, TEST.token);
+    await p.locator('dialog[open]').getByRole('button', { name: 'Verbinden' }).click();
+    await p.waitForFunction(() => !SY.busy && SY.st === 'ok');
+  }
+  assert.equal((await state(b)).entries, 2);
+  await a.evaluate(() => { S.setup = false; S.tab = 'mehr'; render(); });
+  await a.locator('[data-k=rse]').click();
+  await a.locator('dialog[open]').getByRole('button', { name: 'Einträge löschen' }).click();
+  const sync = (p) => p.evaluate(async () => { while (SY.busy) await new Promise((r) => setTimeout(r, 20)); clearTimeout(SY.timer); await syncNow(); while (SY.busy) await new Promise((r) => setTimeout(r, 20)); return SY.st; });
+  assert.equal(await sync(a), 'ok');
+  assert.equal(await sync(b), 'ok');
+  const s = await state(b);
+  assert.deepEqual([s.goals, s.entries], [[0, 1], 0]);
+});
+
+test('a template carries layout and goals without entries and seeds a new board', async () => {
+  const a = await device();
+  await a.locator('[data-k=sz4]').click();
+  await a.locator('[data-k=freemode]').click();
+  await a.locator('[data-p="15"]').click();
+  await a.locator('[data-k=freemode]').click();
+  await goals(a, 3);
+  await a.evaluate(() => { const b = board(); b.title = 'Familie ' + thisYear(); b.pal = 2; b.quick = ['goal01aa']; live(b).forEach((g) => { addEntry(g.id, today()); }); b.started = true; S.setup = false; S.tab = 'mehr'; render(); });
+  const [dl] = await Promise.all([a.waitForEvent('download'), a.evaluate(() => { navigator.share = undefined; }).then(() => a.locator('[data-k=tpl]').click())]);
+  const file = join(dir, 'vorlage.json');
+  await dl.saveAs(file);
+  const tpl = JSON.parse(readFileSync(file, 'utf8'));
+  assert.equal(tpl.kind, 'template');
+  assert.equal(tpl.boards, undefined);
+  assert.doesNotMatch(readFileSync(file, 'utf8'), /entries|goal0\daa|"d":/, 'no entries and no ids in the template');
+  assert.deepEqual([tpl.template.size, tpl.template.free, tpl.template.goals.length, tpl.template.quick], [4, [15], 3, [1]]);
+
+  // A board with entries refuses the template.
+  await a.evaluate(() => { S.tab = 'mehr'; render(); });
+  await pick(a, () => a.evaluate(() => pickFile()), file);
+  assert.match(await a.locator('dialog[open]').textContent(), /schon Einträge/);
+  await a.locator('dialog[open]').getByRole('button', { name: 'Verstanden' }).click();
+
+  // A fresh device loads it as its new board.
+  const b = await device();
+  await pick(b, () => b.getByRole('button', { name: 'Bingo oder Vorlage importieren' }).click(), file);
+  assert.match(await b.locator('dialog[open]').textContent(), /4×4, 3 Ziele, 1 Freifeld/);
+  await b.locator('dialog[open]').getByRole('button', { name: 'Vorlage laden' }).click();
+  const s = await state(b);
+  assert.deepEqual(s, { size: 4, free: [15], goals: [0, 1, 2], entries: 0, setup: true });
+  const meta = await b.evaluate(() => { const b = board(); return { title: b.title, pal: b.pal, quick: b.quick.map((id) => b.goals[id].name), own: live(b).every((g) => !/^goal0\daa$/.test(g.id)) }; });
+  assert.deepEqual(meta, { title: 'Familie ' + new Date().getFullYear(), pal: 2, quick: ['Ziel 1'], own: true });
+});

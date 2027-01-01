@@ -223,7 +223,7 @@ test('a state from a newer version is neither taken nor overwritten', async () =
   await connect(a, TEST.token);
   const blob = await a.evaluate(async () => {
     const k = await deriveKeys(SY.t), y = thisYear();
-    const future = { app: 'goaltracker', v: 2, boards: { [y]: Object.assign(newBoard(y), { started: true, title: 'Von morgen' }) }, reminders: { daily: '08:00' } };
+    const future = { app: 'goaltracker', v: STATE_V + 1, boards: { [y]: Object.assign(newBoard(y), { started: true, title: 'Von morgen' }) }, reminders: { daily: '08:00' } };
     return Array.from(await aesSeal(k.enc, await gzip(TE.encode(JSON.stringify(future)))));
   });
   const puts = [];
