@@ -287,7 +287,7 @@ function h(tag, a, ...kids) {
     else if (k === 'value' || k === 'checked' || k === 'disabled') el[k] = v;
     else el.setAttribute(k, v === true ? '' : v);
   }
-  for (const c of kids.flat(3)) if (c !== null && c !== undefined && c !== false) el.append(c.nodeType ? c : String(c));
+  for (const c of kids.flat(Infinity)) if (c !== null && c !== undefined && c !== false) el.append(c.nodeType ? c : String(c));
   return el;
 }
 function svg(d, size, sw, fill) {
@@ -793,7 +793,7 @@ function fillSheet() {
   if (!g || g.gone || isPC()) { const el = sheetEl; sheetEl = null; dropDialog(el); return; }
   for (const [k, v] of Object.entries(vars(col(b, g)))) sheetEl.style.setProperty(k, v);
   sheetEl.setAttribute('aria-label', g.name);
-  keep(sheetEl, () => sheetEl.firstChild.replaceChildren(...[cardBody(b, g)].flat(4).filter((x) => x && x.nodeType)));
+  keep(sheetEl, () => sheetEl.firstChild.replaceChildren(...[cardBody(b, g)].flat(Infinity).filter((x) => x && x.nodeType)));
 }
 
 /* ---------- Ziel bearbeiten ---------- */
@@ -830,7 +830,7 @@ function fillEdit() {
     !d.once && h('label', { class: 'check' }, h('input', { type: 'checkbox', 'data-k': 'qk', checked: d.quick, disabled: full, on: { change: (e) => { d.quick = e.target.checked; } } }), full ? 'Schnellleiste ist voll (3 Ziele)' : 'In der Schnellleiste zeigen'),
     h('div', { class: 'pair' }, old ? h('button', { class: 'btn alt', 'data-k': 'del', on: { click: clearGoal } }, 'Leeren') : h('button', { class: 'btn alt', on: { click: endEdit } }, 'Abbrechen'), h('button', { class: 'btn', 'data-k': 'save', css: { 'font-size': '20px', 'font-weight': '800' }, on: { click: saveGoal } }, 'Speichern')),
     old ? h('button', { class: 'link', css: { width: '100%', 'margin-top': '6px' }, on: { click: () => { const p = S.edit.pos; S.card = null; endEdit(); S.move = p; S.tab = 'bingo'; S.setup = true; render(); scrollTo(0, 0); } } }, 'Auf ein anderes Feld verschieben') : null
-  ].flat(4).filter((x) => x && x.nodeType));
+  ].flat(Infinity).filter((x) => x && x.nodeType));
 }
 function fillEdit2() { fillEdit(); }
 function saveGoal() {
@@ -1444,7 +1444,7 @@ function render() {
   const v = S.faq ? viewFaq() : setup ? viewSetup() : S.tab === 'rueckblick' ? viewReview() : S.tab === 'mehr' ? (S.faq ? viewFaq() : viewMore()) : viewBingo();
   app.style.paddingBottom = setup && !S.faq ? 'calc(20px + env(safe-area-inset-bottom))' : '';
   document.title = setup ? 'Goaltracker einrichten' : b.title + ' · Goaltracker';
-  keep(app, () => app.replaceChildren(...[v].flat(4).filter((x) => x && x.nodeType)));
+  keep(app, () => app.replaceChildren(...[v].flat(Infinity).filter((x) => x && x.nodeType)));
   fillSheet();
   S.popG = null;
 }
