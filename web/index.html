@@ -468,15 +468,27 @@ function mergeBoard(a, z) {
   let plus = 0;
   for (const id in z.goals) a.goals[id] = newer(a.goals[id], z.goals[id]);
   for (const id in z.entries) { const old = a.entries[id]; a.entries[id] = newer(old, z.entries[id]); if (!old && !z.entries[id].gone) plus++; }
-  for (const id in a.entries) { const g = a.goals[a.entries[id].g]; if (!g || g.gone) a.entries[id] = { id, g: a.entries[id].g, gone: true, at: a.entries[id].at }; }
   if (z.titleAt > a.titleAt) { a.title = z.title; a.titleAt = z.titleAt; }
   if (z.palAt > a.palAt) { a.pal = z.pal; a.palAt = z.palAt; }
-  if (z.layoutAt > a.layoutAt) { a.size = z.size; a.free = z.free.slice(); a.layoutAt = z.layoutAt; }
+  pickLayout(a, z);
   if (z.quickAt > a.quickAt) { a.quick = z.quick; a.quickAt = z.quickAt; }
   a.quick = a.quick.filter((id) => a.goals[id] && !a.goals[id].gone);
   for (const w in z.weeks) a.weeks[w] = Math.max(a.weeks[w] || 0, z.weeks[w]);
   a.started = a.started || z.started; a.born = Math.min(a.born, z.born);
-  return { plus, lost: fixSlots(a) };
+  const lost = fixSlots(a);
+  for (const id in a.entries) { const g = a.goals[a.entries[id].g]; if (!g || g.gone) a.entries[id] = { id, g: a.entries[id].g, gone: true, at: a.entries[id].at }; }
+  return { plus, lost };
+}
+/* Größe und Freifelder zweier Stände: das neuere Raster gilt nur, wenn alle Ziele hineinpassen. Sonst das andere,
+   und passt keines, das mit mehr Feldern. Bei gleicher Zeit gewinnt das größere Raster, danach eine feste Reihenfolge. Beide Geräte kommen so
+   zum selben Ergebnis, und der Abgleich löscht nie ein Ziel, weil ein Raster zu klein ist. */
+function pickLayout(a, z) {
+  const n = live(a).length, slots = (l) => l.size * l.size - l.free.length, fits = (l) => n <= slots(l);
+  const A = { size: a.size, free: a.free }, Z = { size: z.size, free: z.free.slice() };
+  const key = (l) => String(slots(l)).padStart(3, '0') + l.size + l.free.join(','), zFirst = z.layoutAt > a.layoutAt || (z.layoutAt === a.layoutAt && key(Z) > key(A));
+  const [p, q] = zFirst ? [Z, A] : [A, Z];
+  const pick = fits(p) ? p : fits(q) ? q : slots(p) >= slots(q) ? p : q;
+  a.size = pick.size; a.free = pick.free; a.layoutAt = Math.max(a.layoutAt, z.layoutAt);
 }
 
 /* ---------- Export und Import ---------- */
@@ -583,7 +595,7 @@ function ask(o) {
   return new Promise((res) => {
     const end = (v) => { if (!d.isConnected) return; dropDialog(d); res(v); };
     const d = h('dialog', { class: 'ask', 'aria-label': o.title }, h('h2', null, o.title), o.text.map((t) => h('p', null, t)),
-      h('div', { class: 'acts' }, h('button', { class: 'btn big', on: { click: () => end(true) } }, o.ok), o.cancel && h('button', { class: 'btn big alt', on: { click: () => end(false) } }, o.cancel)));
+      h('div', { class: 'acts' }, h('button', { class: 'btn big', on: { click: () => end(true) } }, o.ok), o.alt && h('button', { class: 'btn big alt', on: { click: () => end('alt') } }, o.alt), o.cancel && h('button', { class: 'btn big alt', on: { click: () => end(false) } }, o.cancel)));
     d.addEventListener('cancel', (e) => { e.preventDefault(); end(false); }); d.addEventListener('close', () => end(false));
     document.body.append(d); d.showModal();
   });
@@ -1041,14 +1053,16 @@ const waitOf = (r) => Math.min(600, Math.max(30, Number(r.headers.get('Retry-Aft
 
 /* Führt den Stand vom Server in den lokalen ein. 'same': danach gleich, 'merged': lokal hat mehr, 'stop': abgebrochen. */
 async function mergeRemote(data, t) {
-  const remote = canon(data.boards), years = Object.keys(data.boards);
-  const foreign = years.filter((y) => db.boards[y] && !related(db.boards[y], data.boards[y]));
+  const foreign = Object.keys(data.boards).filter((y) => db.boards[y] && !related(db.boards[y], data.boards[y]));
   if (foreign.length) {
-    const ok = await ask({ title: 'Anderes Bingo auf dem Server', text: ['Auf dem Server liegt für ' + foreign.join(', ') + ' ein anderes Bingo als auf diesem Gerät. Zusammenführen geht deshalb nicht.', 'Du kannst dein Bingo auf diesem Gerät durch den Stand vom Server ersetzen. Sonst trennt sich dieses Gerät von der Server-Speicherung, und dein Bingo bleibt, wie es ist.'], ok: 'Stand vom Server übernehmen', cancel: 'Gerät trennen' });
+    const ok = await ask({ title: 'Anderes Bingo auf dem Server', text: ['Auf dem Server liegt für ' + foreign.join(', ') + ' ein anderes Bingo als auf diesem Gerät. Zusammenführen geht deshalb nicht.', 'Du kannst den Stand vom Server übernehmen. Dann ersetzt er dein Bingo auf diesem Gerät.', 'Oder du behältst dein Bingo. Dann ersetzt es das Bingo auf dem Server, und deine anderen Geräte fragen beim nächsten Abgleich ebenfalls nach.', 'Trennst du dieses Gerät, bleiben beide, wie sie sind.'], ok: 'Stand vom Server übernehmen', alt: 'Mein Bingo behalten', cancel: 'Gerät trennen' });
     if (SY.t !== t) return 'stop';
     if (!ok) { unlink(); return 'stop'; }
+    // Eigenes Bingo behalten: diese Jahre nimmt der Abgleich nicht vom Server. Der Upload danach ersetzt sie dort.
+    if (ok === 'alt') for (const y of foreign) delete data.boards[y];
     try { localStorage.setItem(BAK, JSON.stringify(db)); } catch (e) { /* kein Platz */ }
   }
+  const remote = canon(data.boards), years = Object.keys(data.boards);
   const before = canon(db.boards), fresh = !db.boards[S.year] || !db.boards[S.year].started;
   for (const y of years) { if (!db.boards[y] || foreign.includes(y)) db.boards[y] = data.boards[y]; else mergeBoard(db.boards[y], data.boards[y]); }
   const after = canon(db.boards);

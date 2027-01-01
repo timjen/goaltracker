@@ -2,6 +2,13 @@
 
 ## Unveröffentlicht
 
+Keine Handarbeit auf puma nötig.
+
+- Behoben: Änderte ein Gerät Größe oder Freifelder, bevor es den neuesten Stand geholt hatte, löschte der Abgleich auf allen Geräten Ziele, die nicht mehr ins Raster passten. Jetzt gilt ein Raster nur, wenn alle Ziele hineinpassen, und der Abgleich löscht nie ein Ziel wegen der Größe
+- „Anderes Bingo auf dem Server“ bietet zusätzlich „Mein Bingo behalten“. Dann ersetzt das Bingo des Geräts das auf dem Server
+
+## v0.4.0 – 2027-01-01
+
 Keine Handarbeit auf puma nötig. Geräte mit der alten Seite zeigen nach dem Update „Bitte lade die Seite neu“, bis sie die neue Version geladen haben.
 
 - Größe 3×3, 4×4 oder 5×5 und frei wählbare Freifelder, einstellbar in der Einrichtung bis zum ersten Eintrag
