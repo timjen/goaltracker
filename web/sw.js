@@ -14,5 +14,7 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(Promise.race([net, late]).catch(() => caches.match('./')));
     return;
   }
-  e.respondWith(caches.match(r).then((m) => m || fetch(r)));
+  // Bilder der Hilfe kommen beim ersten Ansehen in den Cache.
+  const keep = (res) => { if (res.ok && u.pathname.startsWith('/faq/')) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(r, copy)); } return res; };
+  e.respondWith(caches.match(r).then((m) => m || fetch(r).then(keep)));
 });

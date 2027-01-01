@@ -1,5 +1,12 @@
 # Changelog
 
+## Unveröffentlicht
+
+Keine Handarbeit auf puma nötig.
+
+- Unter „Mehr“ erklärt „Fragen und Antworten“ alle Funktionen der App, mit Bildern fürs Handy und für den Desktop. Die Einrichtung eines neuen Bingos verlinkt die Hilfe ebenfalls
+- Lehnt das Handy das Teilen ab, speichert die App die Datei wie bisher, sagt das jetzt aber und nennt den Grund. Vorher sah „Ans andere Gerät schicken“ dann aus wie „Als Datei speichern“
+
 ## v0.7.0 – 2027-01-01
 
 Keine Handarbeit auf puma nötig.
