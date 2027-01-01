@@ -18,8 +18,14 @@ services:
         max-file: '5'
     environment:
       GOALTRACKER_HOST: ${GOALTRACKER_HOST:-}
+      GOALTRACKER_DB_PATH: /data/goaltracker.db
+      GOALTRACKER_TOKENS_FILE: /config/tokens.txt
+      GOALTRACKER_MAX_BLOB: ${GOALTRACKER_MAX_BLOB:-4194304}
+      GOALTRACKER_PURGE_DAYS: ${GOALTRACKER_PURGE_DAYS:-30}
     volumes:
       - data:/data
+      # The directory, not the file: editors replace the file, a single mount would keep the old one
+      - ./secrets:/config:ro
 
 volumes:
   data:

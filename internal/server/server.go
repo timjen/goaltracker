@@ -97,9 +97,13 @@ func inject(b []byte, spot, version, name string) ([]byte, error) {
 }
 
 // Handler returns the HTTP handler with security headers on every response.
-func (s *Server) Handler() http.Handler {
+// register adds further routes, such as the store API.
+func (s *Server) Handler(register ...func(*http.ServeMux)) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", s.health)
+	for _, r := range register {
+		r(mux)
+	}
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not found"})
 	})
