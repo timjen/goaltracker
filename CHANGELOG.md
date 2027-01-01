@@ -4,6 +4,7 @@
 
 Keine Handarbeit auf puma nötig.
 
+- Behoben: „Ans andere Gerät schicken“ funktionierte auf Android nicht. Chrome lehnt `.json`-Dateien beim Teilen mit `NotAllowedError` ab. Auf Android teilt die App die Datei jetzt als `.txt`, der Import liest sie genauso
 - Schlägt das Teilen fehl, erscheint statt einer kurzen Meldung ein Dialog. Er nennt die Meldung des Browsers und speichert die Datei erst auf Wunsch. Die kurze Meldung war auf dem Handy vom Download-Dialog verdeckt und verschwand nach drei Sekunden
 
 ## v0.8.0 – 2027-01-02

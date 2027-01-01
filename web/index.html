@@ -508,7 +508,10 @@ function exportSave() {
 }
 function shareFile(text = exportText(), name = fileName) {
   if (!navigator.canShare || !navigator.share) return null;
-  for (const [ext, type] of [['json', 'application/json'], ['txt', 'text/plain']]) {
+  // Chrome auf Android meldet .json als teilbar und lehnt die Datei beim Teilen dann mit NotAllowedError ab. Textdateien nimmt es an, der Import liest beide.
+  const types = [['json', 'application/json'], ['txt', 'text/plain']];
+  if (/Android/i.test(navigator.userAgent)) types.reverse();
+  for (const [ext, type] of types) {
     const f = new File([text], name(ext), { type });
     try { if (navigator.canShare({ files: [f] })) return f; } catch (e) { /* nächster Typ */ }
   }
