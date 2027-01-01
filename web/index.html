@@ -522,8 +522,10 @@ async function importFile(file) {
     if (!db.boards[y] || foreign.includes(y)) { db.boards[y] = data.boards[y]; plus += Object.values(data.boards[y].entries).filter((e) => !e.gone).length; } else { const r = mergeBoard(db.boards[y], data.boards[y]); plus += r.plus; lost += r.lost; }
   }
   if (!years.includes(String(S.year))) S.year = Number(years[years.length - 1]);
+  // Mit Abgleich wartet das Hochladen, solange „Rückgängig“ geht. Sonst holte der nächste Abgleich den Import zurück.
+  SY.hold = Date.now() + 6500;
   S.card = null; S.setup = false; S.tab = 'bingo'; touch(); render();
-  toast((plus ? plural(plus, 'neuer Eintrag', 'neue Einträge') : 'Alles war schon aktuell') + (lost ? ', ' + plural(lost, 'Ziel passte', 'Ziele passten') + ' nicht mehr' : ''), 'Rückgängig', () => { db = JSON.parse(before); save(); applyTheme(); render(); });
+  toast((plus ? plural(plus, 'neuer Eintrag', 'neue Einträge') : 'Alles war schon aktuell') + (lost ? ', ' + plural(lost, 'Ziel passte', 'Ziele passten') + ' nicht mehr' : ''), 'Rückgängig', () => { db = JSON.parse(before); SY.hold = 0; save(); applyTheme(); render(); syncSoon(); });
 }
 
 /* ---------- Dialoge und Hinweise ---------- */
@@ -867,7 +869,7 @@ async function wipe() {
    einer zum Verschlüsseln. Der zweite verlässt das Gerät nie, der Server sieht nur verschlüsselte Daten. */
 const SYNC = 'goaltracker.sync', TE = new TextEncoder(), AAD = TE.encode('goaltracker-v1');
 const TOKEN_RE = /([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i;
-const SY = { t: '', at: 0, st: '', busy: false, again: false, timer: 0, fails: 0, keys: null, server: false, input: '' };
+const SY = { t: '', at: 0, st: '', busy: false, again: false, timer: 0, fails: 0, keys: null, server: false, input: '', hold: 0, pauseUntil: 0, pending: false };
 const syncOk = () => !!(window.crypto && crypto.subtle && window.CompressionStream && window.DecompressionStream && /^https?:$/.test(location.protocol));
 function syncLoad() {
   SY.t = ''; SY.at = 0; SY.keys = null;
@@ -906,29 +908,35 @@ async function gunzip(bytes) {
   const out = new Uint8Array(n); let i = 0; for (const p of parts) { out.set(p, i); i += p.length; }
   return out;
 }
-async function sealState() { const k = await syncKeys(); return aesSeal(k.enc, await gzip(TE.encode(JSON.stringify({ app: 'goaltracker', v: 1, boards: db.boards })))); }
-/* T4: Was sich nicht entschlüsseln lässt oder nicht zum Goaltracker passt, wird verworfen. clean() prüft danach jedes Feld. */
-async function openState(blob) {
+/* Der Stand trägt eine Version v. Neue Felder im Stand erhöhen v: clean() kennt sie sonst nicht,
+   ein älteres Gerät würde sie beim Zusammenführen verwerfen und beim Hochladen löschen. */
+const STATE_V = 1;
+async function sealState(k) { return aesSeal(k.enc, await gzip(TE.encode(JSON.stringify({ app: 'goaltracker', v: STATE_V, boards: db.boards })))); }
+/* T4: Was sich nicht entschlüsseln lässt oder nicht zum Goaltracker passt, wird verworfen. clean() prüft danach jedes Feld.
+   Ein Stand mit höherem v stammt von einer neueren App: nichts übernehmen, nichts hochladen. */
+async function openState(blob, k) {
   try {
-    const k = await syncKeys(), raw = JSON.parse(new TextDecoder().decode(await gunzip(await aesOpen(k.enc, blob))));
-    return raw && raw.app === 'goaltracker' ? clean(raw) : null;
+    const raw = JSON.parse(new TextDecoder().decode(await gunzip(await aesOpen(k.enc, blob))));
+    if (!raw || raw.app !== 'goaltracker') return null;
+    if (raw.v !== STATE_V) return typeof raw.v === 'number' && raw.v > STATE_V ? 'newer' : null;
+    return clean(raw);
   } catch (e) { return null; }
 }
 function canon(v) { return Array.isArray(v) ? '[' + v.map(canon).join(',') + ']' : v && typeof v === 'object' ? '{' + Object.keys(v).sort().map((k) => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}' : JSON.stringify(v); }
 
-async function api(method, body, extra) {
-  const k = await syncKeys();
+function api(k, method, body, extra) {
   return fetch('/api/v1/store', { method, body, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', headers: Object.assign({ Authorization: 'Bearer ' + k.bearer }, body ? { 'Content-Type': 'application/octet-stream' } : {}, extra || {}) });
 }
 const revOf = (r) => { const m = /^"(\d+)"$/.exec(r.headers.get('ETag') || ''); return m ? Number(m[1]) : 0; };
 const waitOf = (r) => Math.min(600, Math.max(30, Number(r.headers.get('Retry-After')) || 60));
 
 /* Führt den Stand vom Server in den lokalen ein. 'same': danach gleich, 'merged': lokal hat mehr, 'stop': abgebrochen. */
-async function mergeRemote(data) {
+async function mergeRemote(data, t) {
   const remote = canon(data.boards), years = Object.keys(data.boards);
   const foreign = years.filter((y) => db.boards[y] && !related(db.boards[y], data.boards[y]));
   if (foreign.length) {
     const ok = await ask({ title: 'Anderes Bingo auf dem Server', text: ['Auf dem Server liegt für ' + foreign.join(', ') + ' ein anderes Bingo als auf diesem Gerät. Zusammenführen geht deshalb nicht.', 'Du kannst dein Bingo auf diesem Gerät durch den Stand vom Server ersetzen. Sonst trennt sich dieses Gerät von der Server-Speicherung, und dein Bingo bleibt, wie es ist.'], ok: 'Stand vom Server übernehmen', cancel: 'Gerät trennen' });
+    if (SY.t !== t) return 'stop';
     if (!ok) { unlink(); return 'stop'; }
     try { localStorage.setItem(BAK, JSON.stringify(db)); } catch (e) { /* kein Platz */ }
   }
@@ -944,58 +952,79 @@ async function mergeRemote(data) {
   return after === remote ? 'same' : 'merged';
 }
 
-/* Ein Abgleich: Stand holen, zusammenführen, bei Bedarf hochladen. 412 heißt: jemand war schneller, also von vorn. */
+/* Ein Abgleich: Stand holen, zusammenführen, bei Bedarf hochladen. 412 heißt: jemand war schneller, also von vorn.
+   Token und Schlüssel gelten für den ganzen Lauf. Wechselt der Schlüssel oder trennt sich das Gerät, endet er ohne Ergebnis. */
 async function syncNow() {
   if (!SY.t || !syncOk()) return;
   if (SY.busy) { SY.again = true; return; }
+  const held = SY.hold - Date.now();
+  if (held > 0) { clearTimeout(SY.timer); SY.pending = true; SY.timer = setTimeout(syncNow, held + 50); return; }
   clearTimeout(SY.timer); SY.pending = false; SY.busy = true; SY.st = 'busy'; redrawSync();
+  const t = SY.t, gone = () => SY.t !== t;
   let st = 'offline', wait = 0;
   try {
+    const k = await syncKeys();
     for (let round = 0; round < 5; round++) {
-      const g = await api('GET');
+      if (gone()) { st = 'gone'; break; }
+      const g = await api(k, 'GET');
       let rev = 0, data = null;
-      if (g.status === 200) { rev = revOf(g); data = await openState(new Uint8Array(await g.arrayBuffer())); if (!data) { st = 'broken'; break; } }
-      else if (g.status === 401) { st = 'invalid'; break; }
-      else if (g.status === 429) { st = 'pause'; wait = waitOf(g); break; }
-      else if (g.status !== 404) break;
-      if (data) { const m = await mergeRemote(data); if (m === 'stop') { st = ''; break; } if (m === 'same') { st = 'ok'; break; } }
-      if (!SY.t) { st = ''; break; }
+      if (g.status === 200) { rev = revOf(g); data = await openState(new Uint8Array(await g.arrayBuffer()), k); }
+      if (gone()) { st = 'gone'; break; }
+      if (data === 'newer') { st = 'old'; break; }
+      if (g.status === 200 && !data) { st = 'broken'; break; }
+      if (g.status === 401) { st = 'invalid'; break; }
+      if (g.status === 429) { st = 'pause'; wait = waitOf(g); break; }
+      if (g.status !== 200 && g.status !== 404) break;
+      if (data) { const m = await mergeRemote(data, t); if (m === 'stop' || gone()) { st = 'gone'; break; } if (m === 'same') { st = 'ok'; break; } }
+      // Ein Import lässt sich noch rückgängig machen: erst danach hochladen.
+      if (SY.hold > Date.now()) { st = 'held'; break; }
+      const body = await sealState(k);
+      if (gone()) { st = 'gone'; break; }
       // Nach einem DELETE gibt es keine Revision mehr: dann mit If-None-Match: * neu anlegen.
-      const p = await api('PUT', await sealState(), rev ? { 'If-Match': '"' + rev + '"' } : { 'If-None-Match': '*' });
+      const p = await api(k, 'PUT', body, rev ? { 'If-Match': '"' + rev + '"' } : { 'If-None-Match': '*' });
       if (p.status === 412) continue;
       st = p.ok ? 'ok' : p.status === 401 ? 'invalid' : p.status === 429 ? 'pause' : p.status === 413 ? 'big' : 'offline';
       if (st === 'pause') wait = waitOf(p);
       break;
     }
-  } catch (e) { st = 'offline'; }
-  SY.busy = false; SY.st = st;
+  } catch (e) { st = gone() ? 'gone' : 'offline'; }
+  SY.busy = false;
+  if (st === 'gone' || st === 'held') {
+    if (st === 'held') { SY.st = ''; SY.pending = true; SY.timer = setTimeout(syncNow, Math.max(0, SY.hold - Date.now()) + 50); }
+    redrawSync();
+    if (SY.again) { SY.again = false; return syncNow(); }
+    return;
+  }
+  SY.st = st;
   if (st === 'ok') { SY.at = Date.now(); SY.fails = 0; syncSave(); }
   if (st === 'offline') wait = Math.min(600, 30 * 2 ** SY.fails++);
+  // Während einer Pause fragt der Goaltracker erst nach Retry-After wieder an, nur „Jetzt abgleichen“ darf früher.
+  if (st === 'pause') SY.pauseUntil = Date.now() + wait * 1000;
   if (SY.t && wait) SY.timer = setTimeout(syncNow, wait * 1000);
   redrawSync();
   if (SY.again) { SY.again = false; if (st === 'ok') return syncNow(); }
 }
-function syncSoon(ms) { if (!SY.t || !syncOk()) return; clearTimeout(SY.timer); SY.pending = true; SY.timer = setTimeout(syncNow, ms === undefined ? 3000 : ms); }
+function syncSoon(ms) { if (!SY.t || !syncOk() || Date.now() < SY.pauseUntil) return; clearTimeout(SY.timer); SY.pending = true; SY.timer = setTimeout(syncNow, ms === undefined ? 3000 : ms); }
 function redrawSync() { if (S.tab === 'mehr' && !S.setup && !editEl) render(); }
 
 async function connect(t) {
   if (!syncOk()) { await ask({ title: 'Geht in diesem Browser nicht', text: ['Dieser Browser kann nicht verschlüsselt abgleichen. Dein Bingo bleibt auf diesem Gerät.'], ok: 'Verstanden' }); return; }
   if (t === SY.t) { toast('Dieses Gerät ist schon mit diesem Schlüssel verbunden.'); return; }
-  const go = await ask({ title: 'Server-Speicherung einrichten', text: ['Der Goaltracker gleicht dein Bingo dann verschlüsselt über ' + location.host + ' mit deinen anderen Geräten ab. Der Server kann deine Ziele und Einträge nicht lesen.', 'Liegt auf dem Server schon ein Stand, wird er mit dem Bingo auf diesem Gerät zusammengeführt.' + (SY.t ? ' Dieses Gerät ist bisher mit einem anderen Schlüssel verbunden und wechselt.' : '')], ok: 'Verbinden', cancel: 'Abbrechen' });
+  const go = await ask({ title: 'Server-Speicherung einrichten', text: ['Der Goaltracker gleicht dein Bingo dann verschlüsselt über ' + location.host + ' mit deinen anderen Geräten ab. Der Server kann deine Ziele und Einträge nicht lesen.', 'Jeder mit diesem Schlüssel kann dein Bingo lesen und ändern, auch die Person, von der du den Link oder den Schlüssel hast. Verbinde nur, wenn du ihr vertraust.', 'Liegt auf dem Server schon ein Stand, wird er mit dem Bingo auf diesem Gerät zusammengeführt.' + (SY.t ? ' Dieses Gerät ist bisher mit einem anderen Schlüssel verbunden und wechselt.' : '')], ok: 'Verbinden', cancel: 'Abbrechen' });
   if (!go) return;
-  clearTimeout(SY.timer); SY.t = t; SY.at = 0; SY.keys = null; SY.st = ''; SY.fails = 0; SY.input = ''; syncSave();
+  clearTimeout(SY.timer); SY.t = t; SY.at = 0; SY.keys = null; SY.st = ''; SY.fails = 0; SY.pauseUntil = 0; SY.input = ''; syncSave();
   S.tab = 'mehr'; S.card = null; render();
   await syncNow();
   if (SY.st === 'ok') toast('Verbunden. Dein Bingo ist abgeglichen.');
 }
-function unlink() { clearTimeout(SY.timer); SY.t = ''; SY.at = 0; SY.keys = null; SY.st = ''; syncSave(); }
+function unlink() { clearTimeout(SY.timer); SY.t = ''; SY.at = 0; SY.keys = null; SY.st = ''; SY.pauseUntil = 0; syncSave(); }
 async function disconnect() {
   if (!(await ask({ title: 'Dieses Gerät trennen?', text: ['Dein Bingo bleibt auf diesem Gerät, wird aber nicht mehr abgeglichen. Der Stand auf dem Server und deine anderen Geräte bleiben, wie sie sind.'], ok: 'Trennen', cancel: 'Abbrechen' }))) return;
   unlink(); render(); toast('Dieses Gerät ist getrennt.');
 }
 async function endSync() {
   if (!(await ask({ title: 'Server-Speicherung beenden?', text: ['Das löscht deinen Stand auf dem Server und trennt dieses Gerät. Dein Bingo auf diesem Gerät bleibt.', 'Trenne vorher deine anderen Geräte. Sonst laden sie ihren Stand beim nächsten Abgleich wieder hoch.'], ok: 'Stand auf dem Server löschen', cancel: 'Abbrechen' }))) return;
-  let r = null; try { r = await api('DELETE'); } catch (e) { r = null; }
+  let r = null; try { r = await api(await syncKeys(), 'DELETE'); } catch (e) { r = null; }
   if (r && r.status === 204) { unlink(); render(); toast('Dein Stand auf dem Server ist gelöscht.'); return; }
   toast(!r ? 'Keine Verbindung zum Server. Versuch es später noch einmal.' : r.status === 429 ? 'Der Server bittet um eine Pause. Versuch es später noch einmal.' : r.status === 401 ? 'Der Server nimmt diesen Schlüssel nicht an.' : 'Das hat nicht geklappt. Versuch es später noch einmal.');
 }
@@ -1009,6 +1038,7 @@ function syncText() {
     case 'invalid': return 'Der Server nimmt diesen Schlüssel nicht an. Vielleicht ist er falsch eingegeben oder gesperrt. Dein Bingo auf diesem Gerät bleibt.';
     case 'broken': return 'Der Stand auf dem Server lässt sich mit diesem Schlüssel nicht lesen. Dein Bingo auf diesem Gerät bleibt unverändert, und der Goaltracker überschreibt nichts.';
     case 'big': return 'Dein Bingo ist zu groß für den Server.';
+    case 'old': return 'Bitte lade die Seite neu, dein Goaltracker ist veraltet. Auf dem Server liegt ein Stand von einer neueren Version. Bis dahin gleicht dieses Gerät nicht ab.';
     default: return SY.at ? 'Zuletzt abgeglichen: ' + whenText(SY.at) : 'Noch nicht abgeglichen.';
   }
 }
@@ -1025,7 +1055,7 @@ function syncSection() {
   return h('section', { class: 'sec' }, h('h2', null, 'Server-Speicherung'),
     h('p', { class: 'sync-st', role: 'status', 'data-st': SY.st || 'idle' }, syncText()),
     h('div', { class: 'acts' },
-      h('button', { class: 'btn', 'data-k': 'syncnow', disabled: SY.busy, on: { click: () => { SY.fails = 0; syncNow(); } } }, ui('sync', 20), 'Jetzt abgleichen'),
+      h('button', { class: 'btn', 'data-k': 'syncnow', disabled: SY.busy, on: { click: () => { SY.fails = 0; SY.pauseUntil = 0; syncNow(); } } }, ui('sync', 20), 'Jetzt abgleichen'),
       h('button', { class: 'btn alt', 'data-k': 'synckeyshow', on: { click: showKey } }, ui('key', 20), 'Schlüssel für ein anderes Gerät'),
       h('button', { class: 'btn alt', 'data-k': 'syncoff', on: { click: disconnect } }, ui('x', 20), 'Dieses Gerät trennen'),
       h('button', { class: 'btn alt', 'data-k': 'syncend', on: { click: endSync } }, ui('trash', 20), 'Server-Speicherung beenden')));

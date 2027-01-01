@@ -92,6 +92,8 @@ test('link setup keeps the token out of every request', async () => {
   page.on('request', async (r) => { seen.push({ url: r.url().split('#')[0], headers: await r.allHeaders(), body: r.postDataBuffer() }); });
   await page.goto(base + '/#sync=' + TEST.token);
   assert.equal(await page.evaluate(() => location.href), base + '/');
+  const dialog = await page.locator('dialog[open]').textContent();
+  assert.match(dialog, /Jeder mit diesem Schlüssel kann dein Bingo lesen und ändern, auch die Person, von der du den Link oder den Schlüssel hast\. Verbinde nur, wenn du ihr vertraust\./);
   await page.locator('dialog[open]').getByRole('button', { name: 'Verbinden' }).click();
   await page.waitForFunction(() => SY.st === 'ok');
   assert.equal((await serverGet(TEST)).status, 200);
@@ -174,6 +176,84 @@ test('401 means the key is not accepted, 429 only means later', async () => {
   assert.doesNotMatch(text, /Schlüssel|gesperrt/);
   assert.equal(await b.evaluate(() => SY.t), TEST.token, 'the key stays after 429');
   assert.ok(await b.evaluate(() => SY.pending === false && !!SY.timer), 'a retry is scheduled');
+  // During the pause neither changes nor returning to the app ask the server before Retry-After.
+  let asked = 0;
+  b.on('request', (r) => { if (r.url().endsWith('/api/v1/store')) asked++; });
+  await add(b, 1);
+  await b.evaluate(() => { syncSoon(0); window.dispatchEvent(new Event('online')); document.dispatchEvent(new Event('visibilitychange')); });
+  await b.waitForTimeout(3600);
+  assert.equal(asked, 0, 'no request during the pause');
+  await b.getByRole('button', { name: 'Jetzt abgleichen' }).click();
+  await b.waitForFunction(() => !SY.busy && SY.st === 'pause');
+  assert.ok(asked > 0, 'the button may ask earlier');
+});
+
+test('undo after an import also holds with sync', async () => {
+  const a = await device();
+  await seed(a, 'Malen', 2);
+  await connect(a, TEST.token);
+  const importMore = () => a.evaluate(async () => {
+    const data = JSON.parse(exportText()), b = data.boards[thisYear()];
+    for (const id of ['imp001aa', 'imp002aa']) b.entries[id] = { id, g: 'goal01aa', d: today(), n: 'Import', m: 1, at: Date.now() };
+    const done = importFile(new File([JSON.stringify(data)], 'x.json'));
+    await new Promise((r) => setTimeout(r, 100));
+    [...document.querySelectorAll('dialog[open] button')].find((x) => x.textContent === 'Zusammenführen').click();
+    await done;
+  });
+  await importMore();
+  assert.equal(await count(a), 4);
+  await sync(a);
+  await a.locator('.toast').getByRole('button', { name: 'Rückgängig' }).click();
+  assert.equal(await count(a), 2);
+  assert.equal(await sync(a), 'ok');
+  assert.equal(await count(a), 2, 'the sync must not bring the import back');
+  const b = await device();
+  await connect(b, TEST.token);
+  assert.equal(await count(b), 2, 'the server never saw the import');
+  await importMore();
+  await a.evaluate(() => { SY.hold = 0; });
+  assert.equal(await sync(a), 'ok');
+  assert.equal(await sync(b), 'ok');
+  assert.equal(await count(b), 4, 'without undo the import reaches the server');
+});
+
+test('a state from a newer version is neither taken nor overwritten', async () => {
+  const a = await device();
+  await seed(a, 'Singen', 2);
+  await connect(a, TEST.token);
+  const blob = await a.evaluate(async () => {
+    const k = await deriveKeys(SY.t), y = thisYear();
+    const future = { app: 'goaltracker', v: 2, boards: { [y]: Object.assign(newBoard(y), { started: true, title: 'Von morgen' }) }, reminders: { daily: '08:00' } };
+    return Array.from(await aesSeal(k.enc, await gzip(TE.encode(JSON.stringify(future)))));
+  });
+  const puts = [];
+  await a.route('**/api/v1/store', (route) => {
+    if (route.request().method() === 'PUT') { puts.push(1); return route.continue(); }
+    return route.fulfill({ status: 200, headers: { ETag: '"7"' }, contentType: 'application/octet-stream', body: Buffer.from(blob) });
+  });
+  await add(a, 1);
+  assert.equal(await sync(a), 'old');
+  assert.equal(puts.length, 0);
+  assert.equal(await count(a), 3);
+  assert.equal(await a.evaluate(() => board().title), 'Mein ' + new Date().getFullYear());
+  assert.match(await a.evaluate(() => syncText()), /Bitte lade die Seite neu, dein Goaltracker ist veraltet/);
+});
+
+test('changing the key during a sync ends it without a false error', async () => {
+  const a = await device();
+  await seed(a, 'Nähen', 1);
+  await connect(a, TEST.token);
+  await a.route('**/api/v1/store', async (route) => { await new Promise((r) => setTimeout(r, 400)); await route.continue(); });
+  const st = await a.evaluate(async (other) => {
+    clearTimeout(SY.timer); const run = syncNow();
+    await new Promise((r) => setTimeout(r, 100));
+    SY.t = other; SY.keys = null; syncSave();
+    await run;
+    return SY.st;
+  }, OTHER.token);
+  assert.notEqual(st, 'broken');
+  assert.equal(await sync(a), 'ok', 'the new key syncs normally');
+  assert.equal((await serverGet(OTHER)).status, 200);
 });
 
 // T4: a manipulated blob is refused, the local state stays and nothing gets overwritten.

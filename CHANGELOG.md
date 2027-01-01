@@ -7,9 +7,12 @@ Keine Handarbeit auf puma nötig.
 - Abgleich im Browser unter „Mehr“: einrichten per Link (`#sync=`), Eingabe oder QR-Code, automatisch nach Änderungen, beim Start, beim Zurückkehren, wenn das Gerät wieder online ist, und auf Knopfdruck
 - Verschlüsselung im Browser mit AES-GCM, der Schlüssel entsteht per HKDF aus dem Token und verlässt das Gerät nie
 - Bei 412 lädt die App den Stand neu, führt zusammen und lädt erneut hoch. Nach einem `DELETE` legt sie mit `If-None-Match: *` neu an
-- 429 zeigt die App als „später noch einmal“ und versucht es nach `Retry-After` erneut, 401 als „Schlüssel nicht angenommen“
+- 429 zeigt die App als „später noch einmal“ und fragt vor Ablauf von `Retry-After` nur auf Knopfdruck wieder an. 401 zeigt sie als „Schlüssel nicht angenommen“
 - Ein veränderter oder unlesbarer Stand auf dem Server wird verworfen, der lokale bleibt, und die App überschreibt nichts
 - „Dieses Gerät trennen“ und „Server-Speicherung beenden“
+- Der Dialog beim Verbinden sagt, dass jeder mit dem Schlüssel das Bingo lesen und ändern kann, auch die Person, von der er stammt
+- Nach einem Import lädt die App erst hoch, wenn „Rückgängig“ nicht mehr geht. So bleibt Rückgängig auch mit Abgleich wirksam
+- Ein Stand von einer neueren Version wird weder übernommen noch überschrieben. Die App bittet dann, die Seite neu zu laden
 - Der CSP-Header erlaubt nur noch das eingebettete Skript über seinen Hash
 - Browser-Tests mit Playwright in der CI
 
