@@ -4,6 +4,12 @@
 
 Keine Handarbeit auf puma nötig.
 
+- Neue Symbole „Aufräumen“ und „Putzen“ (Lucide `broom-sparkles`, `brush-cleaning`)
+
+## v0.5.2 – 2027-01-01
+
+Keine Handarbeit auf puma nötig.
+
 - Neue Symbole „Kopfhörer“, „Manuskript“ und „Schreibblock“ (Lucide `headphones`, `scroll-text`, `notepad-text`)
 - Neues Symbol „Schreibmaschine“, eine eigene Zeichnung im Stil von Lucide, weil Lucide keine Schreibmaschine hat
 
