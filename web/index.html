@@ -514,11 +514,15 @@ function shareFile(text = exportText(), name = fileName) {
   }
   return null;
 }
-async function exportShare() {
-  const f = shareFile();
-  if (!f) return exportSave();
-  try { await navigator.share({ files: [f], title: 'Goaltracker' }); exported(); } catch (e) { if (e.name !== 'AbortError') exportSave(); }
+/* Teilen mit dem Menü des Systems. Klappt das nicht, speichert save() die Datei und die Meldung nennt den Grund. */
+async function shareOrSave(f, title, save) {
+  if (!f) { save(); return false; }
+  try { await navigator.share(title ? { files: [f], title } : { files: [f] }); return true; } catch (e) {
+    if (e.name === 'AbortError') return false;
+    save(); toast('Teilen hat nicht geklappt (' + (e.name || 'Fehler') + '). Die Datei ist stattdessen gespeichert.'); return false;
+  }
 }
+async function exportShare() { if (await shareOrSave(shareFile(), 'Goaltracker', exportSave)) exported(); }
 /* Vorlage: Titel, Größe, Freifelder, Farbpalette und Ziele, ohne Einträge und ohne Kennungen. */
 function templateText(b) {
   const goals = live(b).sort((x, y) => x.pos - y.pos);
@@ -530,8 +534,7 @@ function templateText(b) {
 async function exportTemplate() {
   const b = board(), text = templateText(b), name = (ext) => 'goaltracker-vorlage-' + today() + '.' + ext, f = shareFile(text, name);
   const save = () => { const a = h('a', { href: URL.createObjectURL(new Blob([text], { type: 'application/json' })), download: name('json') }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); toast('Vorlage gespeichert: ' + name('json')); };
-  if (!f) return save();
-  try { await navigator.share({ files: [f], title: 'Goaltracker-Vorlage' }); } catch (e) { if (e.name !== 'AbortError') save(); }
+  await shareOrSave(f, 'Goaltracker-Vorlage', save);
 }
 /* Prüft die Vorlage mit clean() wie einen gewöhnlichen Stand, mit neuen Kennungen. */
 function readTemplate(raw) {
@@ -870,7 +873,8 @@ function viewSetup() {
     h('h2', { css: { margin: '18px 6px 8px' } }, 'Farbpalette'),
     h('div', { class: 'pals', role: 'group', 'aria-label': 'Farbpalette' }, PALS.map((p, i) => h('button', { 'data-k': 'p' + i, 'aria-pressed': String(b.pal === i), on: { click: () => { b.pal = i; b.palAt = Date.now(); touch(); render(); } } }, h('span', { class: 'dots' }, p.colors.map((c) => h('i', { css: { background: c.color } }))), p.name))),
     h('div', { class: 'line' }, h('h2', null, 'Aussehen'), h('div', { class: 'seg', role: 'group', 'aria-label': 'Aussehen' }, [['light', 'Hell'], ['dark', 'Dunkel']].map(([k, l]) => h('button', { 'data-k': 'th' + k, 'aria-pressed': String(db.theme === k), on: { click: () => { db.theme = k; save(); applyTheme(); render(); } } }, l)))),
-    h('div', { class: 's-go' }, h('button', { class: 'btn big', 'data-k': 'go', disabled: n === 0, on: { click: () => { const neu = first; b.started = true; if (neu) b.born = Date.now(); S.setup = false; S.move = null; S.freeMode = false; S.tab = 'bingo'; touch(); render(); scrollTo(0, 0); if (neu) toast('Dein Bingo ist startklar'); } } }, first ? 'Bingo starten' : 'Fertig'))));
+    h('div', { class: 's-go' }, h('button', { class: 'btn big', 'data-k': 'go', disabled: n === 0, on: { click: () => { const neu = first; b.started = true; if (neu) b.born = Date.now(); S.setup = false; S.move = null; S.freeMode = false; S.tab = 'bingo'; touch(); render(); scrollTo(0, 0); if (neu) toast('Dein Bingo ist startklar'); } } }, first ? 'Bingo starten' : 'Fertig'),
+      h('button', { class: 'link wide', 'data-k': 'faqsetup', on: { click: () => { S.faq = true; render(); scrollTo(0, 0); } } }, ui('help', 18), 'Fragen und Antworten'))));
 }
 const hasEntries = (b) => Object.values(b.entries).some((e) => !e.gone);
 function layoutControls(b) {
@@ -1021,7 +1025,7 @@ const FAQ = [
 ];
 function viewFaq() {
   return [head('Hilfe', 'Fragen und Antworten', ''), h('main', { class: 'faq' },
-    h('button', { class: 'link back', 'data-k': 'faqback', on: { click: () => { S.faq = false; render(); scrollTo(0, 0); } } }, ui('left', 18), 'Zurück zu „Mehr“'),
+    h('button', { class: 'link back', 'data-k': 'faqback', on: { click: () => { S.faq = false; render(); scrollTo(0, 0); } } }, ui('left', 18), S.setup ? 'Zurück zur Einrichtung' : 'Zurück zu „Mehr“'),
     FAQ.map((f) => h('details', { class: 'sec qa', 'data-k': 'faq-' + f.id }, h('summary', null, f.q), f.a.map((t) => h('p', null, t)),
       f.img && h('picture', null, h('source', { media: '(min-width: 900px)', srcset: 'faq/' + f.img + '-desktop.webp' }), h('img', { src: 'faq/' + f.img + '-phone.webp', alt: f.alt, loading: 'lazy' })))))];
 }
@@ -1412,7 +1416,7 @@ async function openPic() {
   await draw();
   let share = false; try { share = !!(navigator.canShare && navigator.share && navigator.canShare({ files: [file()] })); } catch (e) { /* geht hier nicht */ }
   const copy = !share && window.ClipboardItem && navigator.clipboard && navigator.clipboard.write;
-  acts.append(...[share && h('button', { class: 'btn big', 'data-k': 'pshare', on: { click: async () => { try { await navigator.share({ files: [file()] }); } catch (e) { if (e.name !== 'AbortError') saveIt(); } } } }, 'Teilen'),
+  acts.append(...[share && h('button', { class: 'btn big', 'data-k': 'pshare', on: { click: () => shareOrSave(file(), '', saveIt) } }, 'Teilen'),
     copy && h('button', { class: 'btn big', 'data-k': 'pcopy', on: { click: async () => { try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); toast('Bild kopiert. Füg es z. B. in WhatsApp mit Strg+V ein.'); } catch (e) { saveIt(); } } } }, 'Bild kopieren'),
     h('button', { class: 'btn big' + (share || copy ? ' alt' : ''), 'data-k': 'psave', on: { click: saveIt } }, 'Bild speichern'), h('button', { class: 'btn big alt', on: { click: end } }, 'Schließen')].filter(Boolean));
   d = h('dialog', { class: 'ask picd', 'aria-label': 'Bingo als Bild teilen', on: { cancel: (e) => { e.preventDefault(); end(); }, close: end, click: (e) => { if (e.target === d) end(); } } }, img, h('div', null, h('h2', null, 'Als Bild teilen'), h('label', { class: 'check' }, h('input', { type: 'checkbox', 'data-k': 'pn', on: { change: (e) => { names = e.target.checked; draw(); } } }), 'Namen der Ziele zeigen'), acts));
@@ -1432,8 +1436,8 @@ function render() {
   const app = $('#app'), b = board(), setup = S.setup || !b.started || !live(b).length;
   S.setup = setup;
   if (S.tab !== 'rueckblick') S.list = null;
-  const v = setup ? viewSetup() : S.tab === 'rueckblick' ? viewReview() : S.tab === 'mehr' ? (S.faq ? viewFaq() : viewMore()) : viewBingo();
-  app.style.paddingBottom = setup ? 'calc(20px + env(safe-area-inset-bottom))' : '';
+  const v = S.faq ? viewFaq() : setup ? viewSetup() : S.tab === 'rueckblick' ? viewReview() : S.tab === 'mehr' ? (S.faq ? viewFaq() : viewMore()) : viewBingo();
+  app.style.paddingBottom = setup && !S.faq ? 'calc(20px + env(safe-area-inset-bottom))' : '';
   document.title = setup ? 'Goaltracker einrichten' : b.title + ' · Goaltracker';
   keep(app, () => app.replaceChildren(...[v].flat(4).filter((x) => x && x.nodeType)));
   fillSheet();

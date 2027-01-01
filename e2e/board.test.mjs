@@ -307,3 +307,32 @@ test('the help explains every topic and shows the pictures for phone and desktop
     await ctx.close();
   }
 });
+
+test('the help is reachable from the setup of a new bingo', async () => {
+  const page = await device();
+  await page.locator('[data-k=faqsetup]').click();
+  assert.ok(await page.locator('details.qa').count() >= 15);
+  assert.match(await page.locator('[data-k=faqback]').textContent(), /Einrichtung/);
+  await page.locator('[data-k=faqback]').click();
+  assert.equal(await page.locator('[data-k=go]').count(), 1, 'back in the setup');
+});
+
+test('a failed share saves the file and says why', async () => {
+  const ctx = await browser.newContext({ acceptDownloads: true }), page = await ctx.newPage();
+  await page.addInitScript(() => {
+    navigator.canShare = () => true;
+    navigator.share = () => Promise.reject(new DOMException('Permission denied', 'NotAllowedError'));
+  });
+  await page.goto(base + '/');
+  await goals(page, 3);
+  await page.evaluate(() => { board().started = true; S.setup = false; S.tab = 'mehr'; render(); });
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('[data-k=sh]').click()]);
+  assert.match(dl.suggestedFilename(), /^goaltracker-.*\.json$/);
+  assert.match(await page.locator('.toast').textContent(), /Teilen hat nicht geklappt \(NotAllowedError\)/);
+  await page.evaluate(() => { navigator.share = () => Promise.reject(new DOMException('', 'AbortError')); });
+  let saved = false; page.on('download', () => { saved = true; });
+  await page.locator('[data-k=sh]').click();
+  await page.waitForTimeout(300);
+  assert.equal(saved, false, 'cancelling the share menu saves nothing');
+  await ctx.close();
+});
