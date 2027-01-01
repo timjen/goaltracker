@@ -57,6 +57,8 @@ npm run e2e                   # Browser-Tests, etwa zwei Minuten
 
 Für eine neue Funktion schreibst du einen Test dazu, für die Oberfläche in `e2e/`. Beispiele stehen in `e2e/board.test.mjs`.
 
+Ändert sich die Oberfläche sichtbar, erneuerst du die Bilder der Hilfe unter „Mehr“ mit `npm run faq-shots`. Das Skript startet eine Testinstallation mit dem Test-Token und einem Beispiel-Bingo und schreibt je Bild eine Fassung fürs Handy und eine für den Desktop nach `web/faq/`. Fragen und Antworten stehen in `FAQ` in `web/index.html`.
+
 Drei Regeln gelten immer:
 
 - Keine Secrets ins Git, auch keine echten Tokens. Ein Secret im Git gilt als bekannt und muss sofort gesperrt werden.

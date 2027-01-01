@@ -70,10 +70,13 @@ func TestServiceWorkerCacheChangesWithVersion(t *testing.T) {
 // T12: without a token only static files and /api/health answer.
 func TestOnlyKnownPathsAnswer(t *testing.T) {
 	h := newTest(t, "dev")
-	for _, p := range []string{"/", "/index.html", "/sw.js", "/manifest.webmanifest", "/icon-180.png", "/icon-192.png", "/icon-512.png", "/api/health"} {
+	for _, p := range []string{"/", "/index.html", "/sw.js", "/manifest.webmanifest", "/icon-180.png", "/icon-192.png", "/icon-512.png", "/faq/einrichten-phone.webp", "/faq/einrichten-desktop.webp", "/api/health"} {
 		if w := do(h, "GET", p, nil); w.Code != 200 {
 			t.Errorf("GET %s: %d", p, w.Code)
 		}
+	}
+	if ct := do(h, "GET", "/faq/eintragen-phone.webp", nil).Header().Get("Content-Type"); ct != "image/webp" {
+		t.Errorf("FAQ picture: Content-Type %q", ct)
 	}
 	// ServeMux redirects unclean paths to their clean form, which then gives 404.
 	if w := do(h, "GET", "/../go.mod", nil); w.Code != http.StatusTemporaryRedirect || w.Header().Get("Location") != "/go.mod" {

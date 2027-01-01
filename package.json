@@ -3,7 +3,8 @@
   "private": true,
   "description": "Browser tests for the sync in web/index.html",
   "scripts": {
-    "e2e": "node --test --test-concurrency=1 e2e/*.test.mjs"
+    "e2e": "node --test --test-concurrency=1 e2e/*.test.mjs",
+    "faq-shots": "node scripts/faq-shots.mjs"
   },
   "devDependencies": {
     "jsqr": "1.4.0",

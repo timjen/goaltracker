@@ -274,3 +274,36 @@ test('symbols are found by their search words and survive saving and reloading',
   await page.reload();
   assert.deepEqual(await page.evaluate(() => live(board()).map((g) => [g.name, g.icon])), [['Familientreffen', 'family']]);
 });
+
+test('the help explains every topic and shows the pictures for phone and desktop', async () => {
+  for (const [name, viewport, suffix] of [['phone', { width: 390, height: 844 }, 'phone'], ['desktop', { width: 1280, height: 800 }, 'desktop']]) {
+    const ctx = await browser.newContext({ viewport }), page = await ctx.newPage();
+    await page.goto(base + '/');
+    await goals(page, 3);
+    await page.evaluate(() => { board().started = true; S.setup = false; S.tab = 'mehr'; render(); });
+    await page.locator('[data-k=faq]').click();
+    const items = page.locator('details.qa');
+    const n = await items.count();
+    assert.ok(n >= 15, name + ': ' + n + ' questions');
+    assert.equal(await page.locator('details.qa[open]').count(), 0, name + ': all closed at first');
+    const missing = await page.evaluate(() => FAQ.filter((f) => !f.q || !f.a.length).map((f) => f.id));
+    assert.deepEqual(missing, []);
+    // Every picture loads, and the browser picks the one for its screen.
+    for (const id of await page.evaluate(() => FAQ.filter((f) => f.img).map((f) => f.id))) {
+      const d = page.locator('[data-k="faq-' + id + '"]');
+      await d.locator('summary').click();
+      const img = d.locator('img');
+      await img.scrollIntoViewIfNeeded();
+      await page.waitForFunction((el) => el.complete && el.naturalWidth > 0, await img.elementHandle());
+      assert.match(await img.evaluate((el) => el.currentSrc), new RegExp('/faq/[a-z]+-' + suffix + '\\.webp$'), name + ' ' + id);
+      assert.ok(await img.getAttribute('alt'), id + ' has alt text');
+    }
+    await page.locator('[data-k=faqback]').click();
+    assert.equal(await page.locator('[data-k=faq]').count(), 1, name + ': back to Mehr');
+    await page.locator('[data-k=faq]').click();
+    await page.getByRole('button', { name: 'Bingo' }).click();
+    await page.getByRole('button', { name: 'Mehr' }).click();
+    assert.equal(await page.locator('details.qa').count(), 0, name + ': the tab bar leaves the help');
+    await ctx.close();
+  }
+});

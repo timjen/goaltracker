@@ -1,5 +1,11 @@
 # Changelog
 
+## Unveröffentlicht
+
+Keine Handarbeit auf puma nötig.
+
+- Unter „Mehr“ erklärt „Fragen und Antworten“ alle Funktionen der App, mit Bildern fürs Handy und für den Desktop
+
 ## v0.7.0 – 2027-01-01
 
 Keine Handarbeit auf puma nötig.
