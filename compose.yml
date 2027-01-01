@@ -1,0 +1,25 @@
+name: goaltracker
+
+# Base: the app only. On puma the operator drops build: and pins the image with version and digest.
+services:
+  goaltracker:
+    build: .
+    image: ${GOALTRACKER_IMAGE:-goaltracker:local}
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '5'
+    environment:
+      GOALTRACKER_HOST: ${GOALTRACKER_HOST:-}
+    volumes:
+      - data:/data
+
+volumes:
+  data:

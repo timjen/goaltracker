@@ -1,0 +1,55 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: gofmt
+        run: test -z "$(gofmt -l .)"
+      - name: vet
+        run: go vet ./...
+      - name: test
+        run: go test -race ./...
+
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: compose config for every combination
+        run: |
+          cp .env.example .env
+          docker compose config -q
+          COMPOSE_FILE=compose.yml:compose.traefik.yml GOALTRACKER_HOST=gt.example.org \
+            TRAEFIK_NETWORK=goaltracker-traefik TRAEFIK_CERTRESOLVER=letsencrypt-http \
+            docker compose config -q
+      - name: build and start like on a fresh laptop
+        run: docker compose up -d --build --wait
+      - name: smoke test
+        run: |
+          curl -fsS http://127.0.0.1:8080/api/health | grep -q '"version":"dev"'
+          docker compose exec -T goaltracker /goaltracker health
+          test "$(docker inspect goaltracker-goaltracker-1 --format '{{.Config.User}} {{.HostConfig.ReadonlyRootfs}}')" = "65532:65532 true"
+      - name: data survives down and up
+        run: |
+          docker compose down
+          docker compose up -d --wait
+          docker volume inspect goaltracker_data >/dev/null
+      - name: logs
+        if: always()
+        run: docker compose logs

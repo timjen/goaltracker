@@ -1,0 +1,21 @@
+# Traefik: network, router and certificate
+# Without Authelia on purpose: users have no accounts, the app checks a bearer token
+# on every route with data. Approved by the operator on 2027-01-01.
+services:
+  goaltracker:
+    networks:
+      - traefik
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=${TRAEFIK_NETWORK:?TRAEFIK_NETWORK in .env setzen}"
+      - "traefik.http.routers.goaltracker.rule=Host(`${GOALTRACKER_HOST:?GOALTRACKER_HOST in .env setzen}`)"
+      - "traefik.http.routers.goaltracker.entrypoints=websecure"
+      - "traefik.http.routers.goaltracker.tls=true"
+      - "traefik.http.routers.goaltracker.tls.certresolver=${TRAEFIK_CERTRESOLVER:?TRAEFIK_CERTRESOLVER in .env setzen}"
+      - "traefik.http.routers.goaltracker.tls.domains[0].main=${GOALTRACKER_HOST}"
+      - "traefik.http.services.goaltracker.loadbalancer.server.port=8080"
+
+networks:
+  traefik:
+    name: ${TRAEFIK_NETWORK:?TRAEFIK_NETWORK in .env setzen}
+    external: true

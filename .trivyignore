@@ -1,0 +1,2 @@
+# Exceptions need a reason and an expiry date, e.g.
+# CVE-2099-0000 exp:2027-03-01 reason: not reachable, fix pending upstream
