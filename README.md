@@ -27,5 +27,7 @@ Beide Stände werden zusammengeführt. Nichts zählt doppelt, und bei Unterschie
 - Private Fenster vergessen alles beim Schließen.
 - Die Export-Datei enthält deine Ziele und Notizen lesbar. Lade sie nicht in das öffentliche Repository.
 - Eine neue Version lädst du genauso hoch wie die erste. Die Daten auf den Geräten bleiben erhalten.
+- Nach einem Update sollten alle deine Geräte die neue Version haben, bevor du überträgst. Ältere Versionen kennen zum Beispiel keine Mengen.
+- Unter „Mehr“, „Als Bild teilen“ bekommst du dein Bingo als Bild, auf Wunsch ohne die Namen der Ziele.
 
 Schrift und Symbole stehen unter freien Lizenzen, siehe `LIZENZEN.txt`.
