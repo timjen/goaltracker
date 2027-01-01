@@ -1,6 +1,6 @@
 # Changelog
 
-## Unveröffentlicht
+## v0.2.0 – 2027-01-01
 
 Hinweise für puma: v0.2.0 ist eine Minor-Version und kommt nach Prüfung der Attestation ohne Freigabe automatisch auf puma.
 
