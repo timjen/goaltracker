@@ -5,6 +5,7 @@
 Keine Handarbeit auf puma nötig.
 
 - Läuft auf dem Server eine neuere Version als die Seite auf dem Gerät, zeigt die App „Es gibt eine neue Version“ mit dem Knopf „Neu laden“. Sie fragt dafür beim Start, beim Zurückkehren und nach dem Wiederverbinden höchstens alle zehn Minuten `/api/health`
+- Behoben: Bei 9 Zielen ließ sich nicht auf 3×3 wechseln. Passen die Ziele nur ohne das voreingestellte Freifeld hinein, fällt es jetzt weg
 
 ## v0.5.3 – 2027-01-01
 

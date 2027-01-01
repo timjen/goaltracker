@@ -871,16 +871,17 @@ function layoutControls(b) {
   if (hasEntries(b)) return h('p', { class: 'hint', css: { margin: '14px 6px 0' } }, 'Größe und Freifelder lassen sich nur vor dem ersten Eintrag ändern.');
   const n = live(b).length;
   return [h('div', { class: 'line' }, h('h2', null, 'Größe'), h('div', { class: 'seg', role: 'group', 'aria-label': 'Größe' }, SIZES.map((k) => {
-    const fits = n <= k * k - FREE0[k].length;
+    const fits = n <= k * k;
     return h('button', { 'data-k': 'sz' + k, 'aria-pressed': String(b.size === k), disabled: !fits && b.size !== k, title: fits ? '' : 'Zu viele Ziele für ' + k + '×' + k, on: { click: () => setSize(b, k) } }, k + '×' + k);
   }))),
     h('div', { class: 'line' }, h('h2', null, 'Freifelder'), h('button', { class: 'btn alt', 'data-k': 'freemode', 'aria-pressed': String(!!S.freeMode), on: { click: () => { S.freeMode = !S.freeMode; S.move = null; render(); } } }, S.freeMode ? 'Fertig' : b.free.length ? 'Ändern (' + b.free.length + ')' : 'Wählen'))];
 }
-/* Neue Größe: die Ziele behalten ihre Reihenfolge und rücken auf die Felder der neuen Größe. */
+/* Neue Größe: die Ziele behalten ihre Reihenfolge und rücken auf die Felder der neuen Größe.
+   Passen sie nur ohne das voreingestellte Freifeld hinein, fällt es weg. */
 function setSize(b, k) {
   if (b.size === k || hasEntries(b)) return;
   const goals = live(b).sort((x, y) => x.pos - y.pos), t = Date.now();
-  b.size = k; b.free = FREE0[k].slice(); b.layoutAt = t;
+  b.size = k; b.free = goals.length <= k * k - FREE0[k].length ? FREE0[k].slice() : []; b.layoutAt = t;
   const slots = slotsOf(b);
   if (goals.length > slots.length) return;
   goals.forEach((g, i) => { g.pos = slots[i]; g.at = t; });
