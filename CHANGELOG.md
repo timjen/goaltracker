@@ -4,9 +4,21 @@
 
 Keine Handarbeit auf puma nötig.
 
+- Neue Symbole „Kopfhörer“, „Manuskript“ und „Schreibblock“ (Lucide `headphones`, `scroll-text`, `notepad-text`)
+- Neues Symbol „Schreibmaschine“, eine eigene Zeichnung im Stil von Lucide, weil Lucide keine Schreibmaschine hat
+
+## v0.5.1 – 2027-01-01
+
+Keine Handarbeit auf puma nötig.
+
+- Neues Symbol „Motorrad“ (Lucide `motorbike`)
+
+## v0.5.0 – 2027-01-01
+
+Keine Handarbeit auf puma nötig.
+
 - Behoben: Änderte ein Gerät Größe oder Freifelder, bevor es den neuesten Stand geholt hatte, löschte der Abgleich auf allen Geräten Ziele, die nicht mehr ins Raster passten. Jetzt gilt ein Raster nur, wenn alle Ziele hineinpassen, und der Abgleich löscht nie ein Ziel wegen der Größe
 - „Anderes Bingo auf dem Server“ bietet zusätzlich „Mein Bingo behalten“. Dann ersetzt das Bingo des Geräts das auf dem Server
-- Neues Symbol „Motorrad“ (Lucide `motorbike`)
 
 ## v0.4.0 – 2027-01-01
 
