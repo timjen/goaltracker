@@ -1,6 +1,6 @@
 # Changelog
 
-## Unveröffentlicht
+## v0.7.0 – 2027-01-01
 
 Keine Handarbeit auf puma nötig.
 
