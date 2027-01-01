@@ -1,6 +1,9 @@
 package server
 
 import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -90,10 +93,11 @@ func TestOnlyKnownPathsAnswer(t *testing.T) {
 
 func TestSecurityHeadersEverywhere(t *testing.T) {
 	h := newTest(t, "dev")
+	csp := do(h, "GET", "/", nil).Header().Get("Content-Security-Policy")
 	for _, p := range []string{"/", "/api/health", "/nope"} {
 		w := do(h, "GET", p, nil)
 		for k, want := range map[string]string{
-			"Content-Security-Policy":   CSP,
+			"Content-Security-Policy":   csp,
 			"Strict-Transport-Security": "max-age=31536000",
 			"X-Content-Type-Options":    "nosniff",
 			"Referrer-Policy":           "no-referrer",
@@ -114,6 +118,26 @@ func TestETag(t *testing.T) {
 	}
 	if w := do(h, "GET", "/icon-192.png", map[string]string{"If-None-Match": etag}); w.Code != 304 || w.Body.Len() != 0 {
 		t.Fatalf("revalidation: %d", w.Code)
+	}
+}
+
+// T7: the header allows exactly the inline script that is served, nothing injected next to it.
+func TestScriptHashInCSP(t *testing.T) {
+	w := do(newTest(t, "v9.9.9"), "GET", "/", nil)
+	csp, body := w.Header().Get("Content-Security-Policy"), w.Body.Bytes()
+	i := bytes.Index(body, []byte("<script>")) + len("<script>")
+	j := bytes.Index(body, []byte("</script>"))
+	sum := sha256.Sum256(body[i:j])
+	want := "script-src 'sha256-" + base64.StdEncoding.EncodeToString(sum[:]) + "' 'self';"
+	if !strings.Contains(csp, want) {
+		t.Fatalf("CSP %q lacks %q", csp, want)
+	}
+	if strings.Contains(strings.SplitN(strings.SplitN(csp, "script-src", 2)[1], ";", 2)[0], "unsafe-inline") {
+		t.Fatal("script-src still allows unsafe-inline")
+	}
+	two := fstest.MapFS{"index.html": {Data: []byte(indexSpot + "<script>a</script><script>b</script>")}, "sw.js": {Data: []byte(swSpot)}}
+	if _, err := New(config.Config{Version: "dev"}, two, time.Now()); err == nil {
+		t.Fatal("two inline scripts must be refused")
 	}
 }
 

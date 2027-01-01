@@ -1,6 +1,13 @@
 package tokens
 
 import (
+	"bytes"
+	"crypto/aes"
+	"crypto/cipher"
+	"crypto/hkdf"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"io"
 	"log/slog"
@@ -19,7 +26,11 @@ func TestVectors(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var vs []struct{ Token, Bearer, Hash string }
+	var vs []struct {
+		Token, Bearer, Hash string
+		EncKey              string `json:"enc_key"`
+		Plain, Blob         string
+	}
 	if err := json.Unmarshal(b, &vs); err != nil || len(vs) < 3 {
 		t.Fatal("bad vectors file")
 	}
@@ -32,6 +43,22 @@ func TestVectors(t *testing.T) {
 		hb, ok := HashOfBearer(v.Bearer)
 		if h != v.Hash || !ok || hb != v.Hash {
 			t.Errorf("%s: hash mismatch", v.Token)
+		}
+		// The encryption key stays in the browser; this checks the vector the browser tests use.
+		raw, _ := parse(v.Token)
+		k, _ := hkdf.Key(sha256.New, raw, []byte(salt), "enc-v1", 32)
+		if hex.EncodeToString(k) != v.EncKey {
+			t.Errorf("%s: enc key", v.Token)
+		}
+		blob, _ := base64.StdEncoding.DecodeString(v.Blob)
+		blk, _ := aes.NewCipher(k)
+		gcm, _ := cipher.NewGCM(blk)
+		if len(blob) < 29 || blob[0] != 1 {
+			t.Fatalf("%s: blob format", v.Token)
+		}
+		pt, err := gcm.Open(nil, blob[1:13], blob[13:], []byte("goaltracker-v1"))
+		if err != nil || !bytes.Equal(pt, []byte(v.Plain)) {
+			t.Errorf("%s: blob does not open: %v", v.Token, err)
 		}
 	}
 }
