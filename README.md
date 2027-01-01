@@ -101,7 +101,7 @@ git tag -a v0.1.0 -m "v0.1.0"
 git push origin v0.1.0
 ```
 
-`release.yml` prüft, ob der Tag auf `main` liegt, testet, baut `ghcr.io/timjen/goaltracker:v0.1.0` und erzeugt eine Build-Attestation. Auf puma legt Renovate daraufhin einen Pull-Request an, und der Betreiber gibt die Version frei. Ein hochgeladener Tag wird nie verschoben oder gelöscht.
+`release.yml` prüft, ob der Tag auf `main` liegt, testet, baut `ghcr.io/timjen/goaltracker:v0.1.0` und erzeugt eine Build-Attestation. Minor- und Patch-Versionen spielt puma nach Prüfung der Attestation automatisch ein, Major-Versionen gibt der Betreiber frei. Vor `v1.0.0` erhöhen auch Änderungen mit Handarbeit nur die mittlere Stelle und kämen damit automatisch. Solche Handarbeit steht deshalb ganz oben im CHANGELOG, und der Betreiber erfährt vor dem Tag davon. Ein hochgeladener Tag wird nie verschoben oder gelöscht.
 
 ## Auf den Startbildschirm legen
 

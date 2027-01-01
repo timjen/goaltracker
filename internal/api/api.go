@@ -85,24 +85,27 @@ func clientIP(r *http.Request) string {
 }
 
 // auth returns the token hash, or writes an error and returns "".
+// A valid token always passes. Only wrong tokens count against the IP, and only they get 429:
+// on puma all IPv6 clients share one X-Forwarded-For address (the gateway of the Docker
+// network), so failures of others must never lock out someone with a valid token.
 func (a *API) auth(w http.ResponseWriter, r *http.Request) string {
+	h, ok := "", false
+	if v, found := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); found {
+		h, ok = tokens.HashOfBearer(strings.TrimSpace(v))
+	}
+	if ok && a.Tokens.Valid(h) {
+		return h
+	}
 	ip := clientIP(r)
 	if a.failures.Full(ip) {
 		w.Header().Set("Retry-After", "60")
 		fail(w, http.StatusTooManyRequests, "too many failed attempts")
 		return ""
 	}
-	h, ok := "", false
-	if v, found := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); found {
-		h, ok = tokens.HashOfBearer(strings.TrimSpace(v))
-	}
-	if !ok || !a.Tokens.Valid(h) {
-		a.failures.Add(ip)
-		w.Header().Set("WWW-Authenticate", `Bearer realm="goaltracker"`)
-		fail(w, http.StatusUnauthorized, "valid token required")
-		return ""
-	}
-	return h
+	a.failures.Add(ip)
+	w.Header().Set("WWW-Authenticate", `Bearer realm="goaltracker"`)
+	fail(w, http.StatusUnauthorized, "valid token required")
+	return ""
 }
 
 // sameOrigin checks Origin on changes. On a laptop the origin must match the request host.

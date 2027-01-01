@@ -2,18 +2,18 @@
 
 ## Unveröffentlicht
 
-Handarbeit beim Update auf puma, vor dem Merge des Renovate-PRs:
+Hinweise für puma: v0.2.0 ist eine Minor-Version und kommt nach Prüfung der Attestation ohne Freigabe automatisch auf puma.
 
-- Ordner `secrets/` mit `tokens.txt` und die Zeile `- ./secrets:/config:ro` in `compose.yml` (auf puma seit 1.1.2027 erledigt). Mit leerer Liste startet die App normal und lehnt jeden Datenzugriff ab.
-- Die Datenbank `/var/lib/docker/volumes/goaltracker_data/_data/goaltracker.db` in `backup/databases.txt` eintragen, `goaltracker` in `backup/restore.sh` und `backup/README.md` aufnehmen. Sie läuft im WAL-Modus: nur mit der Backup-Funktion von SQLite sichern, `goaltracker.db-wal` und `-shm` nicht einzeln kopieren.
-- Migration 1 legt beim ersten Start die Tabelle `blobs` an. Ein Backup vorher ist nicht nötig, weil noch keine Daten existieren.
+- Der Ordner `secrets/` mit `tokens.txt` ist seit 1.1.2027 eingebunden. Mit leerer Liste startet die App normal und lehnt jeden Datenzugriff ab.
+- Migration 1 legt beim ersten Start die Datenbank `/data/goaltracker.db` mit der Tabelle `blobs` an. Ein Backup vorher ist nicht nötig, weil noch keine Daten existieren.
+- Direkt nach dem ersten Start die Datenbank ins Backup aufnehmen: `/var/lib/docker/volumes/goaltracker_data/_data/goaltracker.db` in `backup/databases.txt`, `goaltracker` in `backup/restore.sh` und `backup/README.md`. Sie läuft im WAL-Modus, also nur mit der Backup-Funktion von SQLite sichern und `goaltracker.db-wal` und `-shm` nicht einzeln kopieren. Tokens erst verteilen, wenn das Backup läuft.
 
 Änderungen:
 
-- Verschlüsselter Speicher je Token: `GET`, `PUT` und `DELETE /api/v1/store` mit Revisionen (`ETag`, `If-Match`)
+- Verschlüsselter Speicher je Token: `GET`, `PUT` und `DELETE /api/v1/store` mit Revisionen (`ETag`, `If-Match`). Nach `DELETE` gilt keine alte Revision mehr
 - Token-Liste `tokens.txt` mit Hash, Name und Notiz. Die App liest sie bei Änderung neu ein, auch wenn ein Editor die Datei ersetzt
 - `token new "Name" "Notiz"` erzeugt ein Token mit 128 Bit und gibt Link und Zeile für die Liste aus
-- Ratenbegrenzung (10 Fehlversuche pro Minute und IP, 60 Änderungen pro Minute und Token), Größengrenze, `Origin`-Prüfung
+- Ratenbegrenzung (10 Fehlversuche pro Minute und IP, 60 Änderungen pro Minute und Token), Größengrenze, `Origin`-Prüfung. Ein gültiges Token bekommt nie 429
 - Daten eines gesperrten Tokens löscht die App nach 30 Tagen
 - Festes Test-Token für den Laptop. Mit `GOALTRACKER_HOST` verweigert die App den Start, solange es in der Liste steht
 - Neue optionale Variablen: `GOALTRACKER_DB_PATH`, `GOALTRACKER_TOKENS_FILE`, `GOALTRACKER_MAX_BLOB`, `GOALTRACKER_PURGE_DAYS`

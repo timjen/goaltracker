@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -121,6 +122,28 @@ func TestConflict(t *testing.T) {
 	}
 }
 
+// A deleted state never hands out an old revision again.
+func TestDeleteKeepsRevision(t *testing.T) {
+	e := setup(t)
+	e.do(req{method: "PUT", bearer: e.bearer, origin: origin, ifNoneMatch: "*", body: blob(40)})
+	if w := e.do(req{method: "DELETE", bearer: e.bearer, origin: origin}); w.Code != 204 {
+		t.Fatalf("delete: %d", w.Code)
+	}
+	if w := e.do(req{method: "GET", bearer: e.bearer}); w.Code != 404 || w.Header().Get("ETag") != "" {
+		t.Fatalf("GET after delete: %d %q", w.Code, w.Header().Get("ETag"))
+	}
+	if w := e.do(req{method: "PUT", bearer: e.bearer, origin: origin, ifMatch: `"1"`, body: blob(40)}); w.Code != 412 || w.Header().Get("ETag") != "" {
+		t.Fatalf("If-Match on deleted state: %d %q", w.Code, w.Header().Get("ETag"))
+	}
+	w := e.do(req{method: "PUT", bearer: e.bearer, origin: origin, ifNoneMatch: "*", body: blob(40)})
+	if w.Code != 200 || w.Header().Get("ETag") == `"1"` {
+		t.Fatalf("recreate: %d %s", w.Code, w.Header().Get("ETag"))
+	}
+	if w := e.do(req{method: "PUT", bearer: e.bearer, origin: origin, ifMatch: `"1"`, body: blob(40)}); w.Code != 412 {
+		t.Fatalf("PUT with revision from before the delete: %d, want 412", w.Code)
+	}
+}
+
 // T12: without a valid token no store route answers with data.
 func TestEveryRouteNeedsToken(t *testing.T) {
 	e := setup(t)
@@ -138,7 +161,8 @@ func TestEveryRouteNeedsToken(t *testing.T) {
 	}
 }
 
-// T1: after 10 wrong tokens per minute the IP gets 429, even with a valid token.
+// T1: after 10 wrong tokens per minute further wrong tokens from that IP get 429.
+// A valid token from the same IP still works: on puma all IPv6 clients share one address.
 func TestFailureLimit(t *testing.T) {
 	e := setup(t)
 	for i := 0; i < FailuresPerMinute; i++ {
@@ -146,10 +170,16 @@ func TestFailureLimit(t *testing.T) {
 			t.Fatalf("attempt %d: %d", i, w.Code)
 		}
 	}
-	if w := e.do(req{method: "GET", bearer: e.bearer, xff: "203.0.113.7"}); w.Code != 429 {
-		t.Fatalf("after limit: %d", w.Code)
+	if w := e.do(req{method: "GET", bearer: "wrong", xff: "203.0.113.7"}); w.Code != 429 {
+		t.Fatalf("wrong token after limit: %d", w.Code)
 	}
-	if w := e.do(req{method: "GET", bearer: e.bearer, xff: "203.0.113.8"}); w.Code != 404 {
+	if w := e.do(req{method: "GET", bearer: e.bearer, xff: "203.0.113.7"}); w.Code != 404 {
+		t.Fatalf("valid token from the same IP after limit: %d, want 404", w.Code)
+	}
+	if w := e.do(req{method: "PUT", bearer: e.bearer, origin: origin, ifNoneMatch: "*", body: blob(40), xff: "203.0.113.7"}); w.Code != 200 {
+		t.Fatalf("valid write from the same IP after limit: %d", w.Code)
+	}
+	if w := e.do(req{method: "GET", bearer: "wrong", xff: "203.0.113.8"}); w.Code != 401 {
 		t.Fatalf("other IP must not be blocked: %d", w.Code)
 	}
 }
@@ -158,9 +188,9 @@ func TestFailureLimit(t *testing.T) {
 func TestForgedForwardedFor(t *testing.T) {
 	e := setup(t)
 	for i := 0; i < FailuresPerMinute; i++ {
-		e.do(req{method: "GET", bearer: "wrong", xff: "10.0.0." + string(rune('1'+i)) + ", 203.0.113.9"})
+		e.do(req{method: "GET", bearer: "wrong", xff: "10.0.0." + strconv.Itoa(i+1) + ", 203.0.113.9"})
 	}
-	if w := e.do(req{method: "GET", bearer: e.bearer, xff: "198.51.100.1, 203.0.113.9"}); w.Code != 429 {
+	if w := e.do(req{method: "GET", bearer: "wrong", xff: "198.51.100.1, 203.0.113.9"}); w.Code != 429 {
 		t.Fatalf("forged prefix escaped the limit: %d", w.Code)
 	}
 }

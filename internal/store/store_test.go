@@ -102,6 +102,34 @@ func TestPutRevisions(t *testing.T) {
 	}
 }
 
+// After a DELETE no revision comes back: PUT, DELETE, PUT, then PUT with If-Match "1" fails.
+func TestDeleteKeepsRevision(t *testing.T) {
+	ctx := context.Background()
+	s, _ := open(t)
+	if r, _ := s.Put(ctx, "h", 0, []byte("a")); r != 1 {
+		t.Fatalf("first put: %d", r)
+	}
+	_ = s.Delete(ctx, "h")
+	if cur, err := s.Put(ctx, "h", 2, []byte("x")); !errors.Is(err, ErrConflict) || cur != 0 {
+		t.Fatalf("If-Match on deleted state: %d %v", cur, err)
+	}
+	r, err := s.Put(ctx, "h", 0, []byte("b"))
+	if err != nil || r <= 2 {
+		t.Fatalf("recreate: %d %v", r, err)
+	}
+	if _, err := s.Put(ctx, "h", 1, []byte("c")); !errors.Is(err, ErrConflict) {
+		t.Fatal("revision 1 from before the delete accepted")
+	}
+	if err := s.Delete(ctx, "nothing"); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	_ = s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM blobs WHERE token_hash = 'nothing'`).Scan(&n)
+	if n != 0 {
+		t.Fatal("DELETE without data must not create a row")
+	}
+}
+
 // T8: a token removed by mistake keeps its data for the grace period.
 func TestPurgeGrace(t *testing.T) {
 	ctx := context.Background()
@@ -110,10 +138,12 @@ func TestPurgeGrace(t *testing.T) {
 	s.now = func() time.Time { return clock }
 	_, _ = s.Put(ctx, "keep", 0, []byte("x"))
 	_, _ = s.Put(ctx, "gone", 0, []byte("y"))
+	_, _ = s.Put(ctx, "deleted", 0, []byte("z"))
+	_ = s.Delete(ctx, "deleted")
 	grace := 30 * 24 * time.Hour
 
 	r, _ := s.Purge(ctx, map[string]bool{"keep": true}, grace)
-	if r.Marked != 1 || r.Deleted != 0 {
+	if r.Marked != 2 || r.Deleted != 0 {
 		t.Fatalf("day 0: %+v", r)
 	}
 	clock = clock.Add(29 * 24 * time.Hour)
@@ -127,8 +157,13 @@ func TestPurgeGrace(t *testing.T) {
 	r, _ = s.Purge(ctx, map[string]bool{"keep": true}, grace)
 	clock = clock.Add(30 * 24 * time.Hour)
 	r, _ = s.Purge(ctx, map[string]bool{"keep": true}, grace)
-	if r.Deleted != 1 {
-		t.Fatalf("after grace: %+v", r)
+	if r.Deleted != 2 {
+		t.Fatalf("after grace, deleted rows included: %+v", r)
+	}
+	var rows int
+	_ = s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM blobs`).Scan(&rows)
+	if rows != 1 {
+		t.Fatalf("%d rows left, want only the valid one", rows)
 	}
 	if _, _, found, _ := s.Get(ctx, "keep"); !found {
 		t.Fatal("valid token lost data")
