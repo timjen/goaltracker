@@ -47,7 +47,7 @@ Name (bis 60 Zeichen) und Notiz (bis 200 Zeichen) sind freier Text für den Betr
 | `secrets.local/` | Token-Liste mit dem Test-Token für den Laptop |
 | `compose*.yml` | Compose-Dateien, je Betriebsart eine |
 | `e2e/` | Browser-Tests für den Abgleich (Playwright) |
-| `docs/` | Threat Model, später Betrieb |
+| `docs/` | Threat Model, Betrieb auf puma (`betrieb.md`) |
 
 Die Compose-Dateien heißen wie auf dem Zielserver puma (`compose.yml` mit `name:` in der ersten Zeile), nicht `docker-compose.yml`. `COMPOSE_FILE` in der `.env` wählt die Betriebsart:
 
