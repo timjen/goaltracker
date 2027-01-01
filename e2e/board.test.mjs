@@ -245,3 +245,18 @@ test('a newer version on the server is announced, an older one is not', async ()
   assert.equal(await page.evaluate(() => S.newer), '', 'an older server version is no reason to reload');
   await ctx.close();
 });
+
+test('symbols are found by their search words and survive saving and reloading', async () => {
+  const page = await device();
+  await page.evaluate(() => openEdit(0, null));
+  const search = page.locator('[data-k=q]');
+  for (const [word, key, label] of [['friseur', 'hair', 'Haare'], ['kette', 'gem', 'Schmuck'], ['wolle', 'knitting', 'Stricken'], ['wiegen', 'scale', 'Waage'], ['eltern', 'family', 'Familie']]) {
+    await search.fill(word);
+    assert.equal(await page.locator(`[data-k=i${key}]`).getAttribute('aria-label'), label);
+  }
+  await page.locator('[data-k=ifamily]').click();
+  await page.locator('[data-k=zn]').fill('Familientreffen');
+  await page.locator('[data-k=save]').click();
+  await page.reload();
+  assert.deepEqual(await page.evaluate(() => live(board()).map((g) => [g.name, g.icon])), [['Familientreffen', 'family']]);
+});
