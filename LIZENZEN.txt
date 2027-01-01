@@ -98,7 +98,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 Symbole: Lucide
 
-Ausnahme: Das Symbol „Schreibmaschine“ (typewriter) stammt nicht aus Lucide. Es ist eine eigene Zeichnung für den Goaltracker im Stil von Lucide.
+Ausnahmen: Die Symbole „Schreibmaschine“ (typewriter), „Haare“ (hair), „Stricken“ (knitting) und „Familie“ (family) stammen nicht aus Lucide. Es sind eigene Zeichnungen für den Goaltracker im Stil von Lucide.
 
 ISC License
 
