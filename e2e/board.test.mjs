@@ -30,7 +30,7 @@ beforeEach(async () => {
   for (let i = 0; i < 100; i++) { try { if ((await fetch(base + '/api/health')).ok) return; } catch { /* not up yet */ } await new Promise((r) => setTimeout(r, 50)); }
   throw new Error('server did not start: ' + srv.logs);
 });
-afterEach(() => { srv.kill(); });
+afterEach(() => { srv?.kill(); });
 
 async function device() { const ctx = await browser.newContext({ acceptDownloads: true }); const page = await ctx.newPage(); await page.goto(base + '/'); return page; }
 // A fresh board in setup with n goals on the first free slots.
@@ -154,4 +154,68 @@ test('a template carries layout and goals without entries and seeds a new board'
   assert.deepEqual(s, { size: 4, free: [15], goals: [0, 1, 2], entries: 0, setup: true });
   const meta = await b.evaluate(() => { const b = board(); return { title: b.title, pal: b.pal, quick: b.quick.map((id) => b.goals[id].name), own: live(b).every((g) => !/^goal0\daa$/.test(g.id)) }; });
   assert.deepEqual(meta, { title: 'Familie ' + new Date().getFullYear(), pal: 2, quick: ['Ziel 1'], own: true });
+});
+
+// Shared by the two sync tests below.
+async function pair() {
+  const a = await device(), b = await device();
+  await goals(a, 4);
+  await a.evaluate(() => { board().started = true; S.setup = false; save(); render(); });
+  for (const p of [a, b]) {
+    await p.evaluate((t) => { location.hash = 'sync=' + t; }, TEST.token);
+    await p.locator('dialog[open]').getByRole('button', { name: 'Verbinden' }).click();
+    await p.waitForFunction(() => !SY.busy && SY.st === 'ok');
+  }
+  return [a, b];
+}
+const syncOnce = (p) => p.evaluate(async () => { const idle = async () => { while (SY.busy) await new Promise((r) => setTimeout(r, 20)); }; await idle(); clearTimeout(SY.timer); SY.hold = 0; await syncNow(); await idle(); return SY.st; });
+const more = (p) => p.evaluate(() => { const b = board(); for (let i = 4; i < 12; i++) { const id = 'goal' + String(i).padStart(2, '0') + 'aa'; b.goals[id] = { id, pos: i, name: 'Ziel ' + i, unit: '', step: 1, target: 3, color: 0, icon: 'star', at: Date.now() }; } for (const g of live(b)) addEntry(g.id, today()); });
+
+test('a smaller grid from a device behind never removes goals', async () => {
+  for (const change of ['size', 'free']) {
+    const [a, b] = await pair();
+    await more(a); // A now has 12 goals with entries, B still sees 4 without entries
+    assert.equal(await syncOnce(a), 'ok');
+    await b.evaluate((change) => {
+      SY.hold = Date.now() + 60000;
+      if (change === 'size') setSize(board(), 3);
+      else { const bb = board(); bb.free = [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]; bb.layoutAt = Date.now(); touch(); }
+    }, change);
+    assert.equal(await syncOnce(b), 'ok');
+    assert.equal(await syncOnce(a), 'ok');
+    for (const p of [a, b]) {
+      const s = await state(p);
+      assert.equal(s.goals.length, 12, change + ': all goals stay');
+      assert.equal(s.entries, 12, change + ': all entries stay');
+      assert.ok(s.size * s.size - s.free.length >= 12, change + ': the grid fits all goals');
+    }
+    assert.deepEqual(await state(a), await state(b), change + ': both devices agree');
+    await a.context().close(); await b.context().close();
+    srv.kill(); srv = null;
+    // fresh server for the second round
+    const port = await freePort();
+    srv = spawn(bin, [], { env: { ...process.env, GOALTRACKER_PORT: String(port), GOALTRACKER_DB_PATH: join(dir, `db-${port}.sqlite`), GOALTRACKER_TOKENS_FILE: join(dir, 'tokens.txt') }, stdio: 'ignore' });
+    base = `http://127.0.0.1:${port}`;
+    for (let i = 0; i < 100; i++) { try { if ((await fetch(base + '/api/health')).ok) break; } catch { /* not up yet */ } await new Promise((r) => setTimeout(r, 50)); }
+  }
+});
+
+test('the own bingo can replace a different one on the server', async () => {
+  const a = await device(), b = await device();
+  for (const [p, name] of [[a, 'Von A'], [b, 'Von B']]) {
+    await p.evaluate((name) => { const bb = board(); bb.goals.goal00aa = { id: 'goal' + name.slice(-1).toLowerCase() + '0aaaa', pos: 0, name, unit: '', step: 1, target: 3, color: 0, icon: 'star', at: Date.now() }; bb.goals = { [bb.goals.goal00aa.id]: bb.goals.goal00aa }; bb.started = true; S.setup = false; save(); render(); }, name);
+  }
+  await a.evaluate((t) => { location.hash = 'sync=' + t; }, TEST.token);
+  await a.locator('dialog[open]').getByRole('button', { name: 'Verbinden' }).click();
+  await a.waitForFunction(() => !SY.busy && SY.st === 'ok');
+  await b.evaluate((t) => { location.hash = 'sync=' + t; }, TEST.token);
+  await b.locator('dialog[open]').getByRole('button', { name: 'Verbinden' }).click();
+  await b.locator('dialog[open]', { hasText: 'Anderes Bingo auf dem Server' }).getByRole('button', { name: 'Mein Bingo behalten' }).click();
+  await b.waitForFunction(() => !SY.busy && SY.st === 'ok');
+  assert.deepEqual(await b.evaluate(() => live(board()).map((g) => g.name)), ['Von B']);
+  // A now finds B's bingo on the server and gets the same three choices.
+  const st = a.evaluate(async () => { clearTimeout(SY.timer); await syncNow(); return SY.st; });
+  await a.locator('dialog[open]', { hasText: 'Anderes Bingo auf dem Server' }).getByRole('button', { name: 'Stand vom Server übernehmen' }).click();
+  await st;
+  assert.deepEqual(await a.evaluate(() => live(board()).map((g) => g.name)), ['Von B']);
 });
