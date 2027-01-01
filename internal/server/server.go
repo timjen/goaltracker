@@ -4,6 +4,7 @@ package server
 import (
 	"bytes"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -19,6 +20,8 @@ import (
 )
 
 // CSP matches the meta tag in index.html and adds frame-ancestors, which only works as a header.
+// New replaces 'unsafe-inline' for scripts with the hash of the inline script in index.html.
+// Browsers enforce meta tag and header together, so only that exact script runs (T7).
 const CSP = "default-src 'none'; script-src 'unsafe-inline' 'self'; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 
 const placeholder = "__VERSION__"
@@ -39,6 +42,7 @@ type asset struct {
 type Server struct {
 	cfg    config.Config
 	assets map[string]asset
+	csp    string
 }
 
 // New reads all files from files and replaces the version placeholder in index.html and sw.js.
@@ -83,10 +87,31 @@ func New(cfg config.Config, files fs.FS, started time.Time) (*Server, error) {
 	if err != nil {
 		return nil, fmt.Errorf("reading static files: %w", err)
 	}
-	if _, ok := s.assets["/index.html"]; !ok {
+	idx, ok := s.assets["/index.html"]
+	if !ok {
 		return nil, fmt.Errorf("index.html missing from static files")
 	}
+	hash, err := scriptHash(idx.body)
+	if err != nil {
+		return nil, err
+	}
+	s.csp = strings.Replace(CSP, "script-src 'unsafe-inline'", "script-src '"+hash+"'", 1)
 	return s, nil
+}
+
+// scriptHash returns the CSP source for the single inline script of index.html.
+func scriptHash(b []byte) (string, error) {
+	const open, end = "<script>", "</script>"
+	if bytes.Count(b, []byte("<script")) != 1 || bytes.Count(b, []byte(open)) != 1 {
+		return "", fmt.Errorf("index.html must contain exactly one plain <script> element")
+	}
+	i := bytes.Index(b, []byte(open)) + len(open)
+	j := bytes.Index(b[i:], []byte(end))
+	if j < 0 {
+		return "", fmt.Errorf("index.html: <script> is not closed")
+	}
+	sum := sha256.Sum256(b[i : i+j])
+	return "sha256-" + base64.StdEncoding.EncodeToString(sum[:]), nil
 }
 
 func inject(b []byte, spot, version, name string) ([]byte, error) {
@@ -108,13 +133,13 @@ func (s *Server) Handler(register ...func(*http.ServeMux)) http.Handler {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not found"})
 	})
 	mux.HandleFunc("/", s.static)
-	return headers(mux)
+	return headers(s.csp, mux)
 }
 
-func headers(next http.Handler) http.Handler {
+func headers(csp string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
-		h.Set("Content-Security-Policy", CSP)
+		h.Set("Content-Security-Policy", csp)
 		h.Set("Strict-Transport-Security", "max-age=31536000")
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "no-referrer")

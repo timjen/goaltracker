@@ -1,6 +1,6 @@
 # Goaltracker
 
-Dein 5x5-Bingo für die Ziele des Jahres. Ziele und Einträge liegen im Browser des Geräts. Konten gibt es nicht. Ein kleiner Server liefert die Seite aus und speichert auf Wunsch einen verschlüsselten Stand je Token. Die Oberfläche für den Abgleich ist in Arbeit.
+Dein 5x5-Bingo für die Ziele des Jahres. Ziele und Einträge liegen im Browser des Geräts. Konten gibt es nicht. Ein kleiner Server liefert die Seite aus. Wer vom Betreiber einen Schlüssel bekommt, gleicht sein Bingo verschlüsselt zwischen seinen Geräten ab. Der Server kann die Daten nicht lesen.
 
 ## Lokal starten
 
@@ -13,7 +13,7 @@ docker compose up -d --build --wait
 
 Die App läuft dann unter <http://127.0.0.1:8080>. Unter „Mehr“ steht ganz unten die Version, bei einem lokalen Bau `dev`.
 
-Lokal gilt ein festes Test-Token aus `secrets.local/tokens.txt`: `00000000-0000-4000-8000-000000000000`. Auf einem Server mit gesetztem `GOALTRACKER_HOST` verweigert die App den Start, solange dieses Token in der Liste steht.
+Lokal gilt ein festes Test-Token aus `secrets.local/tokens.txt`: `00000000-0000-4000-8000-000000000000`. Zum Ausprobieren öffnest du <http://127.0.0.1:8080/#sync=00000000-0000-4000-8000-000000000000> in zwei Browser-Profilen. Auf einem Server mit gesetztem `GOALTRACKER_HOST` verweigert die App den Start, solange dieses Token in der Liste steht.
 
 Ohne Docker geht es mit Go:
 
@@ -46,6 +46,7 @@ Name (bis 60 Zeichen) und Notiz (bis 200 Zeichen) sind freier Text für den Betr
 | `internal/` | Konfiguration, HTTP-Handler, Tokens, SQLite-Speicher, API |
 | `secrets.local/` | Token-Liste mit dem Test-Token für den Laptop |
 | `compose*.yml` | Compose-Dateien, je Betriebsart eine |
+| `e2e/` | Browser-Tests für den Abgleich (Playwright) |
 | `docs/` | Threat Model, später Betrieb |
 
 Die Compose-Dateien heißen wie auf dem Zielserver puma (`compose.yml` mit `name:` in der ersten Zeile), nicht `docker-compose.yml`. `COMPOSE_FILE` in der `.env` wählt die Betriebsart:
@@ -85,6 +86,15 @@ Eine Datei für Authelia gibt es nicht. Die App läuft absichtlich ohne Anmeldun
 
 ## Entwickeln
 
+Die Browser-Tests bauen den Server und starten ihn für jeden Test neu:
+
+```bash
+npm ci && npx playwright install chromium
+npm run e2e
+```
+
+Die Go-Tests:
+
 ```bash
 go vet ./... && go test ./...
 ```
@@ -103,10 +113,18 @@ git push origin v0.1.0
 
 `release.yml` prüft, ob der Tag auf `main` liegt, testet, baut `ghcr.io/timjen/goaltracker:v0.1.0` und erzeugt eine Build-Attestation. Minor- und Patch-Versionen spielt puma nach Prüfung der Attestation automatisch ein, Major-Versionen gibt der Betreiber frei. Vor `v1.0.0` erhöhen auch Änderungen mit Handarbeit nur die mittlere Stelle und kämen damit automatisch. Solche Handarbeit steht deshalb ganz oben im CHANGELOG, und der Betreiber erfährt vor dem Tag davon. Ein hochgeladener Tag wird nie verschoben oder gelöscht.
 
+## Server-Speicherung
+
+Unter „Mehr“ erscheint der Abschnitt „Server-Speicherung“, sobald der Server antwortet. Eingerichtet wird ein Gerät auf einem von drei Wegen: über den Link vom Betreiber, durch Eintippen des Schlüssels oder über den QR-Code, den ein schon verbundenes Gerät unter „Schlüssel für ein anderes Gerät“ zeigt.
+
+Der Abgleich läuft beim Start, drei Sekunden nach jeder Änderung, beim Zurückkehren zur App, sobald das Gerät wieder online ist, und auf Knopfdruck. Bei einem Konflikt lädt die App den neuen Stand, führt wie beim Import zusammen und lädt erneut hoch. Der Browser verschlüsselt alles mit AES-GCM, bevor es das Gerät verlässt. Der Schlüssel dafür entsteht aus dem Token und verlässt das Gerät nie.
+
+„Dieses Gerät trennen“ hört mit dem Abgleich auf und behält die Daten. „Server-Speicherung beenden“ löscht zusätzlich den Stand auf dem Server. Andere Geräte mit demselben Schlüssel laden ihren Stand danach wieder hoch, bis sie ebenfalls getrennt sind.
+
 ## Auf den Startbildschirm legen
 
 - **Android (Chrome):** Menü mit den drei Punkten, „Zum Startbildschirm hinzufügen“.
-- **iPhone (Safari):** Teilen-Symbol, „Zum Home-Bildschirm“. Trag deine Ziele erst danach ein, denn die App auf dem Home-Bildschirm hat einen eigenen Speicher.
+- **iPhone (Safari):** Teilen-Symbol, „Zum Home-Bildschirm“. Die App auf dem Home-Bildschirm hat einen eigenen Speicher. Ohne Schlüssel trägst du deine Ziele deshalb erst danach ein. Mit Schlüssel verbindest du die App auf dem Home-Bildschirm noch einmal, etwa über den QR-Code.
 
 ## Zwischen Geräten übertragen
 

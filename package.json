@@ -1,0 +1,12 @@
+{
+  "name": "goaltracker-e2e",
+  "private": true,
+  "description": "Browser tests for the sync in web/index.html",
+  "scripts": {
+    "e2e": "node --test --test-concurrency=1 e2e/*.test.mjs"
+  },
+  "devDependencies": {
+    "jsqr": "1.4.0",
+    "playwright": "1.63.0"
+  }
+}

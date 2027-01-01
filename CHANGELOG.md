@@ -1,5 +1,18 @@
 # Changelog
 
+## Unveröffentlicht
+
+Keine Handarbeit auf puma nötig.
+
+- Abgleich im Browser unter „Mehr“: einrichten per Link (`#sync=`), Eingabe oder QR-Code, automatisch nach Änderungen, beim Start, beim Zurückkehren, wenn das Gerät wieder online ist, und auf Knopfdruck
+- Verschlüsselung im Browser mit AES-GCM, der Schlüssel entsteht per HKDF aus dem Token und verlässt das Gerät nie
+- Bei 412 lädt die App den Stand neu, führt zusammen und lädt erneut hoch. Nach einem `DELETE` legt sie mit `If-None-Match: *` neu an
+- 429 zeigt die App als „später noch einmal“ und versucht es nach `Retry-After` erneut, 401 als „Schlüssel nicht angenommen“
+- Ein veränderter oder unlesbarer Stand auf dem Server wird verworfen, der lokale bleibt, und die App überschreibt nichts
+- „Dieses Gerät trennen“ und „Server-Speicherung beenden“
+- Der CSP-Header erlaubt nur noch das eingebettete Skript über seinen Hash
+- Browser-Tests mit Playwright in der CI
+
 ## v0.2.0 – 2027-01-01
 
 Hinweise für puma: v0.2.0 ist eine Minor-Version und kommt nach Prüfung der Attestation ohne Freigabe automatisch auf puma.
@@ -13,7 +26,7 @@ Hinweise für puma: v0.2.0 ist eine Minor-Version und kommt nach Prüfung der At
 - Verschlüsselter Speicher je Token: `GET`, `PUT` und `DELETE /api/v1/store` mit Revisionen (`ETag`, `If-Match`). Nach `DELETE` gilt keine alte Revision mehr
 - Token-Liste `tokens.txt` mit Hash, Name und Notiz. Die App liest sie bei Änderung neu ein, auch wenn ein Editor die Datei ersetzt
 - `token new "Name" "Notiz"` erzeugt ein Token mit 128 Bit und gibt Link und Zeile für die Liste aus
-- Ratenbegrenzung (10 Fehlversuche pro Minute und IP, 60 Änderungen pro Minute und Token), Größengrenze, `Origin`-Prüfung. Ein gültiges Token bekommt nie 429
+- Ratenbegrenzung (10 Fehlversuche pro Minute und IP, 60 Änderungen pro Minute und Token), Größengrenze, `Origin`-Prüfung. Ein gültiges Token bekommt nie 429 wegen Fehlversuchen
 - Daten eines gesperrten Tokens löscht die App nach 30 Tagen
 - Festes Test-Token für den Laptop. Mit `GOALTRACKER_HOST` verweigert die App den Start, solange es in der Liste steht
 - Neue optionale Variablen: `GOALTRACKER_DB_PATH`, `GOALTRACKER_TOKENS_FILE`, `GOALTRACKER_MAX_BLOB`, `GOALTRACKER_PURGE_DAYS`
