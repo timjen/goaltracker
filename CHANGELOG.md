@@ -4,6 +4,12 @@
 
 Keine Handarbeit auf puma nötig.
 
+- Behoben: Beim Wischen im Rückblick flackerte die Leiste unten weiter. Die hereingleitende Karte machte die Seite kurz breiter als den Bildschirm, Chrome auf Android verschob dabei die Leiste
+
+## v0.9.1 – 2027-01-02
+
+Keine Handarbeit auf puma nötig.
+
 - Die Leiste unten bleibt auf dem Handy stehen. Bisher baute die App sie bei jeder Änderung neu, auf Android flackerte sie dabei
 
 ## v0.9.0 – 2027-01-02
