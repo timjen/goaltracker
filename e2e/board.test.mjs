@@ -430,3 +430,25 @@ test('review cards fit the screen without scrolling', async () => {
     await ctx.close();
   }
 });
+
+test('the tab bar stays the same element on the phone and is not rebuilt', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }), page = await ctx.newPage();
+  await page.goto(base + '/');
+  assert.equal(await page.locator('nav.nav').isVisible(), false, 'no tab bar in the setup of a new bingo');
+  await goals(page, 3);
+  await page.evaluate(() => { board().started = true; S.setup = false; render(); window.bar = document.querySelector('nav.nav'); });
+  for (const tab of ['Rückblick', 'Mehr', 'Bingo']) {
+    await page.locator('nav.nav').getByRole('button', { name: tab }).click();
+    assert.equal(await page.locator('nav.nav [aria-current=page]').textContent(), tab);
+  }
+  await page.evaluate(() => { for (let i = 0; i < 5; i++) render(); });
+  assert.equal(await page.evaluate(() => document.querySelectorAll('nav.nav').length === 1 && document.querySelector('nav.nav') === window.bar && window.bar.parentNode === document.body), true);
+  await ctx.close();
+  const pc = await browser.newContext({ viewport: { width: 1280, height: 800 } }), p2 = await pc.newPage();
+  await p2.goto(base + '/'); await goals(p2, 3);
+  await p2.evaluate(() => { board().started = true; S.setup = false; render(); });
+  assert.equal(await p2.evaluate(() => !!document.querySelector('.top-pc nav.nav')), true, 'on the desktop the bar sits in the header');
+  await p2.setViewportSize({ width: 390, height: 844 });
+  await p2.waitForFunction(() => document.querySelector('nav.nav').parentNode === document.body);
+  await pc.close();
+});

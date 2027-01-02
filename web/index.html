@@ -36,8 +36,8 @@ svg{display:block;flex:none}
 .head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 6px 16px}
 .head .r{text-align:right;line-height:1.25;font-size:14px;font-weight:500}
 .head .r b{display:block;font-size:17px;font-weight:700}
-.nav{position:fixed;z-index:5;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);width:calc(100% - 32px);max-width:448px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:4px;border-radius:28px;background:var(--nav);color:var(--nav-t);font-size:15px;font-weight:700}
-.nav button{height:46px;border-radius:23px}
+.nav{position:fixed;z-index:5;left:16px;right:16px;bottom:calc(14px + env(safe-area-inset-bottom));margin:0 auto;max-width:448px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:4px;border-radius:28px;background:var(--nav);color:var(--nav-t);font-size:15px;font-weight:700}
+.nav[hidden]{display:none}.nav button{height:46px;border-radius:23px}
 .nav [aria-current]{background:var(--nav-on);color:var(--nav-on-t)}
 .nav :focus-visible{outline-color:#FFCB3D}
 .grid{display:grid;grid-template-columns:repeat(var(--n,5),minmax(0,1fr));gap:6px}
@@ -682,9 +682,19 @@ function quickRows(b) {
       day && h('button', { class: 'plus' + (fmt(g.step).length > 3 ? ' long' : ''), 'data-k': 'q' + id, 'aria-label': g.name + ' plus ' + withU(g.unit ? g.step : 1, g), on: { click: () => plusOne(id, today(), '', g.unit ? g.step : 1) } }, '+' + fmt(g.unit ? g.step : 1)));
   }));
 }
+/* Die Leiste entsteht nur einmal. Auf dem Handy steht sie fest außerhalb von #app und wird beim Neuzeichnen nicht ersetzt, sonst flackert sie auf Android. Am Desktop sitzt sie im Kopf der Seite. */
+let navEl = null;
 function nav() {
-  const t = [['bingo', 'Bingo'], ['rueckblick', 'Rückblick'], ['mehr', 'Mehr']];
-  return h('nav', { class: 'nav', 'aria-label': 'Bereiche' }, t.map(([k, l]) => h('button', { 'data-k': 'n' + k, 'aria-current': S.tab === k ? 'page' : null, on: { click: () => { S.tab = k; S.faq = false; S.card = null; S.rev = 0; S.week = ''; render(); scrollTo(0, 0); } } }, l)));
+  if (!navEl) navEl = h('nav', { class: 'nav', 'aria-label': 'Bereiche' }, [['bingo', 'Bingo'], ['rueckblick', 'Rückblick'], ['mehr', 'Mehr']].map(([k, l]) => h('button', { 'data-k': 'n' + k, 'data-tab': k, on: { click: () => { S.tab = k; S.faq = false; S.card = null; S.rev = 0; S.week = ''; render(); scrollTo(0, 0); } } }, l)));
+  for (const b of navEl.children) { if (b.dataset.tab === S.tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
+  return navEl;
+}
+const navPC = () => (isPC() ? nav() : null);
+function placeNav(show) {
+  const n = nav();
+  if (isPC()) { n.hidden = false; return; }
+  n.hidden = !show;
+  if (n.parentNode !== document.body) document.body.append(n);
 }
 const isPC = () => matchMedia('(min-width: 900px)').matches;
 
@@ -699,7 +709,7 @@ function hints(b) {
   else if (db.changed >= 10 && Date.now() - Math.max(db.lastExport, b.born) > 14 * 864e5 && !(SY.t && Date.now() - SY.at < 14 * 864e5)) out.push(h('div', { class: 'note' }, h('p', null, 'Dein letzter Export ist eine Weile her. Er ist auch deine Sicherung.'), h('button', { class: 'btn', on: { click: () => { S.tab = 'mehr'; render(); } } }, 'Sichern')));
   return out.slice(0, 1);
 }
-function head(title, big, small) { return h('div', { class: 'top-pc' }, h('header', { class: 'head' }, h('h1', null, title), h('div', { class: 'r' }, h('b', null, big), small)), nav()); }
+function head(title, big, small) { return h('div', { class: 'top-pc' }, h('header', { class: 'head' }, h('h1', null, title), h('div', { class: 'r' }, h('b', null, big), small)), navPC()); }
 function viewBingo() {
   const b = board(), t = now();
   const g = S.card && b.goals[S.card] && !b.goals[S.card].gone ? b.goals[S.card] : null;
@@ -981,7 +991,7 @@ function viewReview() {
   const list = S.list.filter((id) => b.goals[id] && !b.goals[id].gone), once = S.open1.filter((id) => b.goals[id] && !b.goals[id].gone), n = list.length + 1;
   S.rev = Math.max(0, Math.min(n - 1, S.rev));
   const go = (k) => { S.revIn = k > S.rev ? 'in-l' : 'in-r'; S.rev = k; render(); S.revIn = ''; scrollTo(0, 0); }, sw = (w) => { S.week = w; S.list = null; S.rev = 0; render(); };
-  const top = h('div', { class: 'top-pc' }, h('header', { class: 'head', css: { 'padding-bottom': '8px' } }, h('h1', { css: { 'font-size': '32px', 'line-height': '1.1', 'letter-spacing': '-.03em' } }, 'Deine Woche'), h('div', { class: 'r' }, h('b', null, (S.rev + 1) + ' von ' + n))), nav());
+  const top = h('div', { class: 'top-pc' }, h('header', { class: 'head', css: { 'padding-bottom': '8px' } }, h('h1', { css: { 'font-size': '32px', 'line-height': '1.1', 'letter-spacing': '-.03em' } }, 'Deine Woche'), h('div', { class: 'r' }, h('b', null, (S.rev + 1) + ' von ' + n))), navPC());
   const bar = h('div', { class: 'sw', css: { margin: '0 0 8px -6px', 'font-weight': '500' } }, h('button', { 'data-k': 'wp', 'aria-label': 'Vorige Woche', disabled: wk <= first, on: { click: () => sw(add(wk, -7)) } }, ui('left', 22)), h('span', { 'aria-live': 'polite' }, dm(wk) + ' bis ' + dm(end)), h('button', { 'data-k': 'wn', 'aria-label': 'Nächste Woche', disabled: add(wk, 7) > lim, on: { click: () => sw(add(wk, 7)) } }, ui('right', 22)));
   const prog = h('div', { class: 'prog', role: 'img', 'aria-label': 'Karte ' + (S.rev + 1) + ' von ' + n }, Array.from({ length: n }, (_, k) => h('i', { class: k <= S.rev ? 'on' : null })));
   let body, next = 'transparent';
@@ -1482,6 +1492,7 @@ function render() {
   app.style.paddingBottom = setup && !S.faq ? 'calc(20px + env(safe-area-inset-bottom))' : '';
   document.title = setup ? 'Goaltracker einrichten' : b.title + ' · Goaltracker';
   keep(app, () => app.replaceChildren(...[v].flat(Infinity).filter((x) => x && x.nodeType)));
+  placeNav(!setup || S.faq);
   fillSheet();
   S.popG = null;
 }
