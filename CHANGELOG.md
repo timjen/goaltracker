@@ -5,6 +5,11 @@
 Keine Handarbeit auf puma nötig.
 
 - Die Leiste unten bleibt auf dem Handy stehen. Bisher baute die App sie bei jeder Änderung neu, auf Android flackerte sie dabei
+
+## v0.9.0 – 2027-01-02
+
+Keine Handarbeit auf puma nötig.
+
 - Im Rückblick wechselst du die Karten jetzt auch durch Wischen: nach links zur nächsten, nach rechts zur vorigen. Die letzte Karte schließt weiterhin nur „Fertig“ ab
 - Die Karten im Rückblick sind so hoch wie ihr Inhalt und passen ohne Scrollen auf den Bildschirm. Auf hohen Handys zog sich die Karte bisher bis unter die Leiste unten, „Zurück“ und „Weiter“ lagen halb dahinter. Auf kleinen Bildschirmen werden Symbol und Tage kleiner, eine lange Liste einmaliger Ziele scrollt innerhalb der Karte
 
