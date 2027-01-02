@@ -583,3 +583,20 @@ test('the scroll rules leave the dialog for a full bingo alone', async () => {
   await page.evaluate(() => { showWin(); render(); });
   assert.equal(await page.locator('dialog.win .rows').getAttribute('class'), 'rows');
 });
+
+test('a dialog opened right after another one stays open', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }), page = await ctx.newPage();
+  await page.goto(base + '/');
+  await quickBoard(page, 2, 0);
+  // The browser reports the close of the first dialog only after the second one is open.
+  await page.evaluate(() => { const [x, y] = live(board()); openEdit(x.pos, x); endEdit(); openEdit(y.pos, y); });
+  await page.waitForTimeout(300);
+  assert.equal(await page.locator('dialog[open] #zname').count(), 1, 'goal editor');
+  assert.equal(await page.locator('#zname').inputValue(), 'Ziel 1');
+  await page.evaluate(() => endEdit());
+  await page.waitForTimeout(300);
+  await page.evaluate(() => { const [x, y] = live(board()); openCard(x.id); closeCard(); openCard(y.id); });
+  await page.waitForTimeout(300);
+  assert.equal(await page.locator('dialog[open]').getAttribute('aria-label', { timeout: 2000 }), 'Ziel 1', 'goal card');
+  await ctx.close();
+});

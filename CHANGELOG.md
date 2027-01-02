@@ -5,6 +5,7 @@
 Keine Handarbeit auf puma nötig. Geräte mit der alten Seite zeigen nach dem Update „Bitte lade die Seite neu“, bis sie die neue Version geladen haben.
 
 - In die Schnellleiste passen jetzt bis zu acht Ziele statt drei. Reicht der Platz nicht, scrollt nur die Liste, das Bingo bleibt stehen. Auf kleinen Handys scrollt wie bisher die ganze Seite
+- Behoben: Wer direkt nach dem Schließen eines Ziels das nächste öffnete, sah dessen Fenster manchmal gleich wieder verschwinden
 - Stand-Version `v` steigt auf 3, weil Geräte mit der alten Seite die Schnellleiste beim Abgleich auf drei Ziele kürzen würden. Stände und Export-Dateien mit `v: 1` und `v: 2` liest die App weiter
 
 ## v0.9.2 – 2027-01-02
