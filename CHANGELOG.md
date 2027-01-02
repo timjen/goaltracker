@@ -1,6 +1,6 @@
 # Changelog
 
-## Unveröffentlicht
+## v0.10.0 – 2027-01-02
 
 Keine Handarbeit auf puma nötig. Geräte mit der alten Seite zeigen nach dem Update „Bitte lade die Seite neu“, bis sie die neue Version geladen haben.
 
