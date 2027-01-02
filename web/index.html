@@ -57,7 +57,11 @@ button.free{width:100%;outline:2px dashed var(--line);outline-offset:-2px}
 @keyframes pop{from{transform:scale(.3)}60%{transform:scale(1.5)}to{transform:scale(1)}}
 .sub{margin:22px 6px 10px}
 .rows{display:flex;flex-direction:column;gap:7px}
-.row{position:relative;height:60px;border-radius:20px;overflow:hidden;background:var(--tile)}
+/* Passt die Schnellleiste nicht ganz auf den Bildschirm, scrollt nur sie. Wo es weitergeht, läuft sie weich aus (fitRows). */
+.rows.scroll{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line) transparent;--up:0px;--dn:0px;-webkit-mask-image:linear-gradient(transparent,#000 var(--up),#000 calc(100% - var(--dn)),transparent);mask-image:linear-gradient(transparent,#000 var(--up),#000 calc(100% - var(--dn)),transparent)}
+.rows.up{--up:28px}.rows.dn{--dn:28px}
+#app.bi{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+.row{position:relative;flex:none;height:60px;border-radius:20px;overflow:hidden;background:var(--tile)}
 .row .in{justify-content:flex-start;gap:12px;padding:0 84px 0 14px;font-size:18px;font-weight:700;text-align:left}
 .row .in span:first-of-type{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .row .in span:last-of-type{font-size:17px}
@@ -217,7 +221,7 @@ aside{display:none}
 .setup{flex:1;display:flex;flex-direction:column}.s-t{padding:0 6px 16px}.s-r{flex:1;display:flex;flex-direction:column}.s-go{margin-top:auto;padding-top:24px}
 .pic{display:block;width:100%;max-height:52vh;object-fit:contain;margin-bottom:14px}
 @media (min-width:900px){
-#app{max-width:1168px;padding:24px 24px 20px}
+#app,#app.bi{max-width:1168px;padding:24px 24px 20px}
 .top-pc{display:flex;align-items:center;justify-content:space-between;gap:32px;margin-bottom:20px}
 .head{justify-content:flex-start;gap:22px;padding:0!important}.head h1{font-size:48px!important}.head .r{text-align:left;font-size:15px}.head .r b{font-size:18px}
 .nav{position:static;transform:none;width:362px;max-width:none;margin:0}
@@ -234,7 +238,7 @@ aside{display:none}
 .pc .tile .lab{display:flex;color:var(--ink)}
 [data-theme=dark] .pc .tile .nm{max-width:96%;padding:3px 5px;border-radius:8px;font-size:12.5px;background:#120C26;color:#F6F3FF}
 aside{display:flex;flex-direction:column;position:sticky;top:20px;max-height:var(--h);min-height:0}
-aside .note{flex:none}
+aside .note,aside .sub{flex:none}aside .rows{min-height:0}
 aside .card{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--ink) transparent;padding:20px 26px 22px;border-radius:30px;background:var(--c)}
 aside .card .num{margin:4px 0 12px;font-size:54px}aside .card .num.small{font-size:42px}aside .card .num.once{margin-bottom:0;font-size:38px}
 aside .cells i{height:18px}aside .cells.few i{height:32px}aside .cells.many i{height:9px}
@@ -286,7 +290,7 @@ const ICONS = {"dumbbell":{"d":"M14.4 14.4 9.6 9.6M18.657 21.485a2 2 0 1 1-2.829
 const UI = {"help":"M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0ZM9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5M12 17h.01","sync":"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16M8 16H3v5","key":"M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4zM16.5 7.5h.01","x":"M18 6 6 18M6 6l12 12","plus":"M5 12h14M12 5v14","minus":"M5 12h14","check":"M20 6 9 17l-5-5","left":"M15 18l-6-6 6-6","right":"M9 18l6-6-6-6","pencil":"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497zM15 5l4 4","share":"M15 5a3 3 0 1 0 6 0a3 3 0 1 0 -6 0ZM3 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0ZM15 19a3 3 0 1 0 6 0a3 3 0 1 0 -6 0ZM8.59 13.51L15.42 17.49M15.41 6.51L8.59 10.49","down":"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M12 15L12 3M7 10L12 15L17 10","up":"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M12 3L12 15M17 8L12 3L7 8","trash":"M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2M10 11L10 17M14 11L14 17","image":"M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2ZM7 9a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM21 15l-3.086-3.086a2 2 0 0 0-2.828 0L6 21"};
 const PALS = [{"name":"Bunt","colors":[{"name":"Gelb","color":"#FFCB3D","tint":"#FFF1CD"},{"name":"Koralle","color":"#FF7F66","tint":"#FFDED7"},{"name":"Violett","color":"#9A84FF","tint":"#E5DFFF"},{"name":"Türkis","color":"#2FCFBD","tint":"#C9F3EE"},{"name":"Blau","color":"#5DB6FF","tint":"#D5ECFF"},{"name":"Rosa","color":"#FF8FC8","tint":"#FFE2F1"}]},{"name":"Sanft","colors":[{"name":"Vanille","color":"#F3DB94","tint":"#FCF6E3"},{"name":"Apricot","color":"#F5B8A2","tint":"#FCEDE7"},{"name":"Lavendel","color":"#C3B6F2","tint":"#EFECFC"},{"name":"Salbei","color":"#A9D8C4","tint":"#E9F5F0"},{"name":"Himmel","color":"#A9CEF2","tint":"#E9F2FC"},{"name":"Rosé","color":"#F2B8D4","tint":"#FCEDF4"}]},{"name":"Kühl","colors":[{"name":"Mint","color":"#A5E8BE","tint":"#E8F9EE"},{"name":"Petrol","color":"#38BFB3","tint":"#CBEEEB"},{"name":"Indigo","color":"#8E90FF","tint":"#E2E2FF"},{"name":"Eis","color":"#A6E3F7","tint":"#E8F8FD"},{"name":"Ozean","color":"#58A4F5","tint":"#D4E7FC"},{"name":"Flieder","color":"#CDB2F7","tint":"#F2EBFD"}]},{"name":"Warm","colors":[{"name":"Sonne","color":"#FFD257","tint":"#FFF3D3"},{"name":"Orange","color":"#FF9A4D","tint":"#FFE5D1"},{"name":"Beere","color":"#F27AA6","tint":"#FCDCE8"},{"name":"Limette","color":"#C9CF5A","tint":"#F1F3D4"},{"name":"Karamell","color":"#D9A876","tint":"#F5E8DB"},{"name":"Lachs","color":"#FF9E93","tint":"#FFE6E3"}]}];
 const KEY = 'goaltracker.v1', BAK = 'goaltracker.sicherung';
-const LIM = { name: 60, note: 200, title: 40, target: 999, amount: 999999, unit: 10, entries: 20000, file: 8e6 };
+const LIM = { name: 60, note: 200, title: 40, target: 999, amount: 999999, unit: 10, quick: 8, entries: 20000, file: 8e6 };
 
 /* ---------- Kleine Helfer ---------- */
 const $ = (s, r) => (r || document).querySelector(s);
@@ -389,7 +393,7 @@ function clean(raw) {
       if (!validDay(e.d) || Number(e.d.slice(0, 4)) !== year) continue;
       b.entries[id] = { id, g: e.g, d: e.d, n: str(e.n, LIM.note), m: amount(e.m), at: ts(e.at) };
     }
-    b.quick = (Array.isArray(r.quick) ? r.quick : []).filter((id) => okId(id) && b.goals[id]).slice(0, 3); b.quickAt = ts(r.quickAt);
+    b.quick = (Array.isArray(r.quick) ? r.quick : []).filter((id) => okId(id) && b.goals[id]).slice(0, LIM.quick); b.quickAt = ts(r.quickAt);
     for (const w of Object.keys(r.weeks || {}).slice(0, 60)) if (validDay(w)) b.weeks[w] = ts(r.weeks[w]);
     fixSlots(b);
     out.boards[k] = b;
@@ -413,7 +417,7 @@ let db = load();
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
 /* ---------- Abfragen ---------- */
-const S = { tab: 'bingo', year: 0, card: null, day: 'heute', date: '', edit: null, draft: null, q: '', move: null, rev: 0, week: '', all: false, setup: false, popG: null, popA: 0, rm: {} };
+const S = { tab: 'bingo', year: 0, card: null, day: 'heute', date: '', edit: null, draft: null, q: '', move: null, rev: 0, week: '', all: false, setup: false, popG: null, popA: 0, rows: 0, rm: {} };
 const thisYear = () => now().getFullYear();
 S.year = db.boards[thisYear()] ? thisYear() : (Object.keys(db.boards).map(Number).sort((a, b) => b - a)[0] || thisYear());
 function board() {
@@ -677,12 +681,27 @@ function tapTile(p, g, edit) {
 function quickRows(b) {
   const ids = b.quick.filter((id) => b.goals[id] && !b.goals[id].gone && b.goals[id].target > 1);
   if (!ids.length) return h('p', { class: 'hint' }, 'Häufige Zähler kannst du hier mit einem Tipp eintragen. Öffne dazu ein Ziel, tippe auf den Stift und wähle „In der Schnellleiste zeigen“.');
-  return h('div', { class: 'rows' }, ids.map((id) => {
+  return h('div', { class: 'rows', on: { scroll: (e) => { S.rows = e.target.scrollTop; fadeRows(e.target); } } }, ids.map((id) => {
     const g = b.goals[id], n = countOf(b, id), day = S.year === thisYear() ? today() : '';
     return h('div', { class: 'row', css: vars(col(b, g)) }, layers('q' + id, Math.min(100, n / g.target * 100), 'x', () => [ic(g.icon, 26, 2.1), h('span', null, g.name), h('span', null, fmt(n) + ' / ' + withU(g.target, g))]),
       h('button', { class: 'open', 'data-k': 'o' + id, 'aria-label': g.name + ', ' + fmt(n) + ' von ' + withU(g.target, g) + ', Karte öffnen', on: { click: () => openCard(id) } }),
       day && h('button', { class: 'plus' + (fmt(g.step).length > 3 ? ' long' : ''), 'data-k': 'q' + id, 'aria-label': g.name + ' plus ' + withU(g.unit ? g.step : 1, g), on: { click: () => plusOne(id, today(), '', g.unit ? g.step : 1) } }, '+' + fmt(g.unit ? g.step : 1)));
   }));
+}
+/* Die Schnellleiste füllt den Platz, der übrig bleibt, und scrollt darin. Auf dem Handy scrollt stattdessen die ganze Seite,
+   wenn weniger als zweieinhalb Zeilen Platz hätten. Am Desktop begrenzt die Spalte rechts die Höhe (aside). */
+function fitRows() {
+  const el = $('.rows'); if (!el) return;
+  const pc = isPC(), room = innerHeight - el.getBoundingClientRect().top - scrollY - parseFloat(getComputedStyle($('#app')).paddingBottom), fix = pc || room >= 160;
+  el.style.maxHeight = fix && !pc ? room + 'px' : '';
+  el.classList.toggle('scroll', fix);
+  if (fix) el.scrollTop = S.rows;
+  fadeRows(el);
+}
+function fadeRows(el) {
+  const on = el.classList.contains('scroll');
+  el.classList.toggle('up', on && el.scrollTop > 4);
+  el.classList.toggle('dn', on && el.scrollHeight - el.clientHeight - el.scrollTop > 4);
 }
 /* Die Leiste entsteht nur einmal. Auf dem Handy steht sie fest außerhalb von #app und wird beim Neuzeichnen nicht ersetzt, sonst flackert sie auf Android. Am Desktop sitzt sie im Kopf der Seite. */
 let navEl = null;
@@ -836,7 +855,7 @@ function endEdit() { const el = editEl; if (!el) return; editEl = null; S.edit =
 function fillEdit() {
   const b = board(), d = S.draft, c = PALS[b.pal].colors[d.color], re = () => keep(editEl, fillEdit2), old = S.edit.id ? b.goals[S.edit.id] : null;
   for (const [k, v] of Object.entries(vars(c))) editEl.style.setProperty(k, v);
-  const full = !d.quick && b.quick.filter((id) => id !== S.edit.id && b.goals[id] && !b.goals[id].gone).length >= 3;
+  const full = !d.quick && b.quick.filter((id) => id !== S.edit.id && b.goals[id] && !b.goals[id].gone).length >= LIM.quick;
   const words = S.q.toLowerCase().trim(), list = Object.keys(ICONS).filter((k) => !words || (ICONS[k].l + ' ' + ICONS[k].w).toLowerCase().includes(words));
   const setN = (v) => { d.target = v; re(); };
   const cur = () => Math.max(2, Math.min(LIM.target, Number(d.target) || 2));
@@ -851,7 +870,7 @@ function fillEdit() {
     h('div', { class: 'e-r' }, h('h3', { class: 's' }, 'Symbol'), h('input', { class: 'field', 'data-k': 'q', 'aria-label': 'Symbol suchen', placeholder: 'Suchen, z. B. Sport', autocomplete: 'off', value: S.q, on: { input: (e) => { S.q = e.target.value; re(); } } }),
     list.length ? h('div', { class: 'icons', role: 'group', 'aria-label': 'Symbol' }, list.map((k) => h('button', { 'data-k': 'i' + k, 'aria-label': ICONS[k].l, title: ICONS[k].l, 'aria-pressed': String(d.icon === k), on: { click: () => { d.icon = k; re(); } } }, ic(k, 24)))) : h('p', { css: { 'margin-top': '10px' } }, 'Kein Symbol gefunden.')),
     d.once && SCENES[ICONS[d.icon].s] && h('div', { class: 'e-p' }, h('h3', { class: 's' }, 'So sieht die Karte aus'), h('div', { class: 'prev' }, drawScene(SCENES[ICONS[d.icon].s], 'pv'))),
-    !d.once && h('label', { class: 'check' }, h('input', { type: 'checkbox', 'data-k': 'qk', checked: d.quick, disabled: full, on: { change: (e) => { d.quick = e.target.checked; } } }), full ? 'Schnellleiste ist voll (3 Ziele)' : 'In der Schnellleiste zeigen'),
+    !d.once && h('label', { class: 'check' }, h('input', { type: 'checkbox', 'data-k': 'qk', checked: d.quick, disabled: full, on: { change: (e) => { d.quick = e.target.checked; } } }), full ? 'Schnellleiste ist voll (' + LIM.quick + ' Ziele)' : 'In der Schnellleiste zeigen'),
     h('div', { class: 'pair' }, old ? h('button', { class: 'btn alt', 'data-k': 'del', on: { click: clearGoal } }, 'Leeren') : h('button', { class: 'btn alt', on: { click: endEdit } }, 'Abbrechen'), h('button', { class: 'btn', 'data-k': 'save', css: { 'font-size': '20px', 'font-weight': '800' }, on: { click: saveGoal } }, 'Speichern')),
     old ? h('button', { class: 'link', css: { width: '100%', 'margin-top': '6px' }, on: { click: () => { const p = S.edit.pos; S.card = null; endEdit(); S.move = p; S.tab = 'bingo'; S.setup = true; render(); scrollTo(0, 0); } } }, 'Auf ein anderes Feld verschieben') : null
   ].flat(Infinity).filter((x) => x && x.nodeType));
@@ -866,7 +885,7 @@ function saveGoal() {
   const id = S.edit.id || uid(), target = d.once ? 1 : many ? goalN : Math.max(2, Math.min(LIM.target, Number(d.target) || 2)), pos = S.edit.id ? b.goals[S.edit.id].pos : S.edit.pos;
   b.goals[id] = { id, pos, name, target, unit, step: stepN, color: d.color, icon: d.icon, at: Date.now() };
   const want = d.quick && target > 1, has = b.quick.includes(id);
-  if (want !== has) { b.quick = want ? [...b.quick.filter((x) => b.goals[x] && !b.goals[x].gone), id].slice(0, 3) : b.quick.filter((x) => x !== id); b.quickAt = Date.now(); }
+  if (want !== has) { b.quick = want ? [...b.quick.filter((x) => b.goals[x] && !b.goals[x].gone), id].slice(0, LIM.quick) : b.quick.filter((x) => x !== id); b.quickAt = Date.now(); }
   touch(); endEdit();
 }
 async function clearGoal() {
@@ -1035,8 +1054,8 @@ const FAQ = [
   { id: 'eintragen', q: 'Wie trage ich etwas ein?', img: 'eintragen', alt: 'Die Karte eines Ziels mit Stand, Plan und Knopf zum Eintragen', a: [
     'Tippe auf ein Ziel. Die Karte zeigt deinen Stand und den Plan bis heute. Wähle den Tag, gib bei Mengen den Betrag ein und tippe auf den großen Knopf. Eine Notiz ist freiwillig.',
     'Unter „Zuletzt“ stehen deine letzten Einträge. Ein Tipp darauf öffnet den Eintrag, dort änderst oder löschst du ihn. Jeden neuen Eintrag kannst du ein paar Sekunden lang rückgängig machen.'] },
-  { id: 'schnell', q: 'Was ist die Schnellleiste?', img: 'schnell', alt: 'Die Schnellleiste unter dem Bingo mit drei Zielen', a: [
-    'Unter dem Bingo stehen bis zu drei Zähler oder Mengen. Ein Tipp auf das Plus trägt sie für heute ein, ein Tipp auf die Zeile öffnet die Karte.',
+  { id: 'schnell', q: 'Was ist die Schnellleiste?', img: 'schnell', alt: 'Die Schnellleiste mit Zählern und Mengen', a: [
+    'Unter dem Bingo, am Desktop rechts daneben, stehen bis zu acht Zähler oder Mengen. Ein Tipp auf das Plus trägt sie für heute ein, ein Tipp auf die Zeile öffnet die Karte. Passen nicht alle auf den Bildschirm, scrollst du die Liste.',
     'In die Schnellleiste kommt ein Ziel, wenn du es öffnest, auf den Stift tippst und „In der Schnellleiste zeigen“ wählst.'] },
   { id: 'rueckblick', q: 'Was zeigt der Rückblick?', img: 'rueckblick', alt: 'Der Wochenrückblick', a: [
     'Der Rückblick geht eine Woche Ziel für Ziel durch. Bei Zählern fragt er, an welchen Tagen du dran warst, bei einmaligen Zielen, ob du eins geschafft hast. So trägst du nach, was unter der Woche liegen geblieben ist.',
@@ -1174,7 +1193,7 @@ async function gunzip(bytes) {
 }
 /* Der Stand trägt eine Version v. Neue Felder im Stand erhöhen v: clean() kennt sie sonst nicht,
    ein älteres Gerät würde sie beim Zusammenführen verwerfen und beim Hochladen löschen. */
-const STATE_V = 2; // 2: Größe und Freifelder (size, free, layoutAt)
+const STATE_V = 3; // 2: Größe und Freifelder (size, free, layoutAt), 3: bis zu acht Ziele in der Schnellleiste (quick)
 async function sealState(k) { return aesSeal(k.enc, await gzip(TE.encode(JSON.stringify({ app: 'goaltracker', v: STATE_V, boards: db.boards })))); }
 /* T4: Was sich nicht entschlüsseln lässt oder nicht zum Goaltracker passt, wird verworfen. clean() prüft danach jedes Feld.
    Ein Stand mit höherem v stammt von einer neueren App: nichts übernehmen, nichts hochladen. */
@@ -1491,15 +1510,19 @@ function render() {
   if (S.tab !== 'rueckblick') S.list = null;
   const v = S.faq ? viewFaq() : setup ? viewSetup() : S.tab === 'rueckblick' ? viewReview() : S.tab === 'mehr' ? (S.faq ? viewFaq() : viewMore()) : viewBingo();
   app.classList.toggle('rv', !setup && !S.faq && S.tab === 'rueckblick');
+  app.classList.toggle('bi', !setup && !S.faq && S.tab === 'bingo');
   app.style.paddingBottom = setup && !S.faq ? 'calc(20px + env(safe-area-inset-bottom))' : '';
   document.title = setup ? 'Goaltracker einrichten' : b.title + ' · Goaltracker';
   keep(app, () => app.replaceChildren(...[v].flat(Infinity).filter((x) => x && x.nodeType)));
   placeNav(!setup || S.faq);
+  fitRows();
   fillSheet();
   S.popG = null;
 }
 window.addEventListener('storage', (e) => { if (e.key === KEY) { const d = load(); db = d; applyTheme(); if (!editEl) render(); } if (e.key === SYNC) { syncLoad(); redrawSync(); } });
 window.addEventListener('hashchange', linkArrived);
+window.addEventListener('resize', fitRows);
+document.fonts.ready.then(fitRows); // die Schrift ändert die Höhe über der Liste
 window.addEventListener('online', () => { syncSoon(500); checkVersion(true); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (SY.pending && !SY.busy) syncNow(); } else syncSoon(500); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); });

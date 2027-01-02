@@ -459,3 +459,85 @@ test('the tab bar stays the same element on the phone and is not rebuilt', async
   await p2.waitForFunction(() => document.querySelector('nav.nav').parentNode === document.body);
   await pc.close();
 });
+
+// A started board with n goals, the first q of them in the quick list.
+const quickBoard = (page, n, q) => page.evaluate(([n, q]) => {
+  const b = board();
+  slotsOf(b).slice(0, n).forEach((p, i) => { const id = 'goal' + String(i).padStart(2, '0') + 'aa'; b.goals[id] = { id, pos: p, name: 'Ziel ' + i, unit: '', step: 1, target: 10, color: i % 6, icon: 'star', at: Date.now() }; });
+  b.quick = Object.keys(b.goals).slice(0, q); b.quickAt = Date.now(); b.started = true; S.setup = false; save(); render();
+}, [n, q]);
+const listState = (page) => page.evaluate(() => {
+  const el = document.querySelector('.rows'), r = el.getBoundingClientRect(), nav = document.querySelector('.nav').getBoundingClientRect(), page = document.documentElement;
+  return { rows: el.children.length, inner: el.scrollHeight - el.clientHeight > 1 && getComputedStyle(el).overflowY === 'auto', page: page.scrollHeight - innerHeight > 1, top: el.scrollTop, more: el.classList.contains('dn'), less: el.classList.contains('up'), aboveNav: r.bottom <= nav.top, onScreen: r.bottom <= innerHeight };
+});
+
+test('the quick list takes eight goals, the ninth is refused', async () => {
+  const page = await device();
+  await quickBoard(page, 9, 7);
+  const open = (i) => page.evaluate((i) => { const g = board().goals[`goal0${i}aa`]; openEdit(g.pos, g); }, i);
+  await open(7);
+  await page.locator('[data-k=qk]').check();
+  await page.locator('[data-k=save]').click();
+  assert.equal(await page.evaluate(() => board().quick.length), 8);
+  await open(8);
+  assert.equal(await page.locator('[data-k=qk]').isDisabled(), true);
+  assert.match(await page.locator('.check').textContent(), /Schnellleiste ist voll \(8 Ziele\)/);
+  await page.reload();
+  assert.equal(await page.evaluate(() => board().quick.length), 8, 'clean() keeps all eight');
+  assert.equal(await page.evaluate(() => { const b = board(); return clean({ boards: { [b.year]: { ...b, quick: Object.keys(b.goals) } } }).boards[b.year].quick.length; }), 8, 'clean() cuts a longer list');
+});
+
+test('on the phone only the quick list scrolls and stays in place after an entry', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }), page = await ctx.newPage();
+  await page.goto(base + '/');
+  await quickBoard(page, 9, 3);
+  let s = await listState(page);
+  assert.deepEqual([s.inner, s.page, s.more], [false, false, false], 'three goals fit without scrolling');
+  await quickBoard(page, 9, 8);
+  s = await listState(page);
+  assert.deepEqual(s, { rows: 8, inner: true, page: false, top: 0, more: true, less: false, aboveNav: true, onScreen: true });
+  await page.evaluate(() => { const el = document.querySelector('.rows'); el.scrollTop = el.scrollHeight; });
+  await page.waitForFunction(() => document.querySelector('.rows.up:not(.dn)'));
+  const before = (await listState(page)).top;
+  await page.locator('[data-k=qgoal07aa]').click();
+  s = await listState(page);
+  assert.equal(await page.evaluate(() => countOf(board(), 'goal07aa')), 1);
+  assert.equal(s.top, before, 'the list keeps its position');
+  assert.deepEqual([s.more, s.less], [false, true]);
+  await ctx.close();
+});
+
+test('on a small phone the whole page scrolls, also after turning the device', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 375, height: 667 }, isMobile: true, hasTouch: true }), page = await ctx.newPage();
+  await page.goto(base + '/');
+  await quickBoard(page, 9, 8);
+  let s = await listState(page);
+  assert.deepEqual([s.inner, s.page, s.more], [false, true, false]);
+  await page.evaluate(() => scrollTo(0, 1e5));
+  assert.equal((await listState(page)).aboveNav, true, 'the last row can be reached above the tab bar');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForFunction(() => document.querySelector('.rows.scroll'));
+  s = await listState(page);
+  assert.deepEqual([s.inner, s.page], [true, false]);
+  await ctx.close();
+});
+
+test('on the desktop the quick list scrolls only in a low window', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } }), page = await ctx.newPage();
+  await page.goto(base + '/');
+  await quickBoard(page, 9, 8);
+  let s = await listState(page);
+  assert.deepEqual([s.rows, s.inner, s.page, s.more], [8, false, false, false]);
+  await page.setViewportSize({ width: 1280, height: 620 });
+  await page.waitForFunction(() => document.querySelector('.rows.dn'));
+  s = await listState(page);
+  assert.deepEqual([s.inner, s.page, s.onScreen], [true, false, true]);
+  await page.mouse.move(1000, 400);
+  await page.mouse.wheel(0, 2000);
+  await page.waitForFunction(() => document.querySelector('.rows.up:not(.dn)'));
+  const before = (await listState(page)).top;
+  await page.locator('[data-k=ogoal07aa]').click();
+  await page.locator('[data-k=cx]').click();
+  assert.equal((await listState(page)).top, before, 'closing a card returns to the same position');
+  await ctx.close();
+});

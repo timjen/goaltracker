@@ -327,3 +327,24 @@ test('the sync section only appears when the server answers', async () => {
   await p2.waitForFunction(() => SY.st === 'ok');
   assert.equal((await serverGet(OTHER)).status, 200);
 });
+
+test('a long quick list reaches the other device and survives its changes', async () => {
+  const a = await device(), b = await device();
+  await seed(a, 'Laufen', 1);
+  await a.evaluate(() => {
+    const bo = board(), t = Date.now();
+    for (let i = 2; i <= 8; i++) { const id = `goal0${i}aa`; bo.goals[id] = { id, pos: i, name: 'Ziel ' + i, unit: '', step: 1, target: 10, color: 0, icon: 'star', at: t }; }
+    bo.quick = Object.keys(bo.goals); bo.quickAt = t; touch(); render();
+  });
+  await connect(a, TEST.token);
+  await connect(b, TEST.token);
+  const quick = (page) => page.evaluate(() => board().quick);
+  const all = await quick(a);
+  assert.equal(all.length, 8);
+  assert.deepEqual(await quick(b), all);
+  await add(b, 1);
+  assert.equal(await sync(b), 'ok');
+  assert.equal(await sync(a), 'ok');
+  assert.deepEqual(await quick(a), all);
+  assert.equal(await count(a), 2);
+});
