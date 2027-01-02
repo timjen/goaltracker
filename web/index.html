@@ -828,7 +828,7 @@ const SCENES = {"flug":"<path transform=\"translate(18 26) scale(0.8)\" d=\"M14 
 let sheetEl = null;
 function sheet() {
   if (sheetEl) return;
-  sheetEl = h('dialog', { class: 'card', on: { cancel: (e) => { e.preventDefault(); closeCard(); }, close: () => { if (sheetEl) closeCard(); }, click: (e) => { if (e.target === sheetEl) closeCard(); } } }, h('div'));
+  sheetEl = h('dialog', { class: 'card', on: { cancel: (e) => { e.preventDefault(); closeCard(); }, close: (e) => { if (e.target === sheetEl) closeCard(); }, click: (e) => { if (e.target === sheetEl) closeCard(); } } }, h('div'));
   fillSheet(); document.body.append(sheetEl); sheetEl.showModal(); sheetEl.scrollTop = 0;
 }
 function fillSheet() {
@@ -847,7 +847,8 @@ function openEdit(pos, g) {
   const used = live(b).map((x) => x.color), nextC = [0, 1, 2, 3, 4, 5].sort((x, y) => used.filter((c) => c === x).length - used.filter((c) => c === y).length)[0];
   S.edit = { pos, id: g ? g.id : null }; S.q = '';
   S.draft = g ? { name: g.name, target: g.target === 1 ? 10 : g.target, once: g.target === 1, many: !!g.unit, unit: g.unit || 'km', step: fmt(g.unit ? g.step : 5), goal: fmt(g.unit ? g.target : 100), color: g.color, icon: g.icon, quick: b.quick.includes(g.id) } : { name: '', target: 10, once: false, many: false, unit: 'km', step: '5', goal: '100', color: nextC, icon: 'star', quick: false };
-  editEl = h('dialog', { class: 'card edit', 'aria-label': 'Ziel bearbeiten', on: { cancel: (e) => { e.preventDefault(); endEdit(); }, close: endEdit, click: (e) => { if (e.target === editEl) endEdit(); } } });
+  /* Das close-Ereignis kommt verspätet. Es darf nur den eigenen Dialog schließen, nicht den nächsten, der schon offen ist. */
+  editEl = h('dialog', { class: 'card edit', 'aria-label': 'Ziel bearbeiten', on: { cancel: (e) => { e.preventDefault(); endEdit(); }, close: (e) => { if (e.target === editEl) endEdit(); }, click: (e) => { if (e.target === editEl) endEdit(); } } });
   fillEdit(); document.body.append(editEl); editEl.showModal(); editEl.scrollTop = 0;
   if (!g) $('#zname').focus();
 }
