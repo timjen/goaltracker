@@ -399,6 +399,13 @@ test('the review turns its cards by swiping, short moves and the last card stay'
   await reviewBoard(page);
   const rev = () => page.evaluate(() => S.rev);
   await wipe(page, -120); assert.equal(await rev(), 1, 'left: next card');
+  // The card sliding in and the card following the finger must not make the page wider: on Android the tab bar would jump.
+  assert.equal(await page.evaluate(() => document.scrollingElement.scrollWidth), 390, 'no overflow while the next card slides in');
+  assert.equal(await page.evaluate(() => {
+    const el = document.querySelector('.week h2'), r = el.getBoundingClientRect(), x = r.left + 20, y = r.top + 10;
+    const ev = (t, px) => el.dispatchEvent(new PointerEvent(t, { bubbles: true, pointerId: 9, pointerType: 'touch', clientX: px, clientY: y }));
+    ev('pointerdown', x); ev('pointermove', x + 30); ev('pointermove', x + 60); const w = document.scrollingElement.scrollWidth; ev('pointercancel', x + 60); return w;
+  }), 390, 'no overflow while dragging');
   await wipe(page, -40); assert.equal(await rev(), 1, 'a short move does not turn');
   await wipe(page, 120); assert.equal(await rev(), 0, 'right: previous card');
   await wipe(page, 120); assert.equal(await rev(), 0, 'nothing before the first card');

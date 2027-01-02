@@ -158,7 +158,9 @@ dialog.card{background:var(--c)}
 .days .m{width:100%;height:44px;border-radius:14px;display:flex;align-items:center;justify-content:center}
 .todo{display:flex;flex-direction:column;gap:8px}
 /* Rückblick: Die Karte ist so hoch wie ihr Inhalt und füllt den Bildschirm nicht auf. Reicht die Höhe nicht, geben Symbol, Tage und Liste nach, damit nichts gescrollt werden muss. */
-#app.rv{height:100vh;height:100dvh;min-height:0}
+#app.rv{height:100vh;height:100dvh;min-height:0;overflow-x:clip}
+/* Die Karte darf beim Wischen und Hereingleiten nicht über den Rand ragen: Sonst wird die Seite kurz breiter, und Chrome auf Android verschiebt die Leiste unten. */
+html:has(#app.rv){overflow-x:clip}
 .rv .body{flex:1;min-height:0;display:flex;flex-direction:column}
 .rv .stack{flex:0 1 auto;min-height:0!important;touch-action:pan-y}
 .rv .week{min-height:0;overflow:hidden}
