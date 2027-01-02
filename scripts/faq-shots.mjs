@@ -58,7 +58,7 @@ function seed() {
       sum += m;
     }
   });
-  b.quick = ['demo00aa', 'demo01aa', 'demo05aa']; b.quickAt = t;
+  b.quick = ['demo00aa', 'demo01aa', 'demo05aa', 'demo07aa', 'demo02aa', 'demo04aa']; b.quickAt = t;
   for (let w = monday(y + '-01-04'); w < monday(last); w = add(w, 7)) b.weeks[w] = t;
   db.boards = { [y]: b }; db.lastExport = t - 3 * 864e5; db.changed = 0; save();
 }
