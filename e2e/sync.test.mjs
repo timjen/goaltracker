@@ -348,3 +348,35 @@ test('a long quick list reaches the other device and survives its changes', asyn
   assert.deepEqual(await quick(a), all);
   assert.equal(await count(a), 2);
 });
+
+test('quick lists with the same time end up equal on both devices', async () => {
+  const a = await device(), b = await device();
+  await seed(a, 'Laufen', 1);
+  await a.evaluate(() => {
+    const bo = board(), t = Date.now();
+    for (let i = 2; i <= 8; i++) { const id = `goal0${i}aa`; bo.goals[id] = { id, pos: i, name: 'Ziel ' + i, unit: '', step: 1, target: 10, color: 0, icon: 'star', at: t }; }
+    bo.quick = Object.keys(bo.goals); bo.quickAt = t; touch(); render();
+  });
+  await connect(a, TEST.token);
+  await connect(b, TEST.token);
+  const quick = (page) => page.evaluate(() => board().quick), all = await quick(a);
+  // An old page in a second tab cuts the list to three and leaves quickAt as it was.
+  await b.evaluate(() => { board().quick = board().quick.slice(0, 3); save(); });
+  await add(b, 1);
+  await sync(b); await sync(a); await sync(b);
+  assert.deepEqual(await quick(a), all);
+  assert.deepEqual(await quick(b), all);
+  // Same time and length, different order: the result must not depend on who merges.
+  const both = await a.evaluate(() => {
+    const copy = () => JSON.parse(JSON.stringify(board())), x = copy(), y = copy(); y.quick.reverse();
+    const x2 = JSON.parse(JSON.stringify(x)), y2 = JSON.parse(JSON.stringify(y));
+    mergeBoard(x, y); mergeBoard(y2, x2); return [x.quick, y2.quick];
+  });
+  assert.deepEqual(both[0], both[1]);
+  // Changes on both devices at once: the later one wins everywhere.
+  await a.evaluate(() => { const q = board(); q.quick = q.quick.slice(0, 2); q.quickAt = Date.now() + 1000; touch(); });
+  await b.evaluate(() => { const q = board(); q.quick = q.quick.slice(3, 8); q.quickAt = Date.now() + 5000; touch(); });
+  await sync(a); await sync(b); await sync(a);
+  assert.deepEqual(await quick(a), all.slice(3, 8));
+  assert.deepEqual(await quick(b), all.slice(3, 8));
+});

@@ -541,3 +541,45 @@ test('on the desktop the quick list scrolls only in a low window', async () => {
   assert.equal((await listState(page)).top, before, 'closing a card returns to the same position');
   await ctx.close();
 });
+
+test('a broken quick list is cleaned before it is cut to eight', async () => {
+  const page = await device();
+  await quickBoard(page, 10, 0);
+  const res = await page.evaluate(() => {
+    const b = JSON.parse(JSON.stringify(board())), ids = Object.keys(b.goals), read = (quick) => clean({ boards: { [b.year]: { ...b, quick } } }).boards[b.year].quick;
+    b.goals[ids[0]] = { id: ids[0], gone: true, at: Date.now() };
+    return { ids, mixed: read([ids[0], 'constructor', ids[1], ids[1], ids[1], null, 7, {}, ...ids.slice(2)]), junk: [null, 5, 'goal01aa', { 0: ids[1] }].map(read) };
+  });
+  assert.deepEqual(res.mixed, res.ids.slice(1, 9), 'deleted, unknown and repeated goals take no place');
+  assert.deepEqual(res.junk, [[], [], [], []]);
+});
+
+test('a template carries a long quick list', async () => {
+  const page = await device();
+  await quickBoard(page, 9, 8);
+  assert.equal(await page.evaluate(() => readTemplate(JSON.parse(templateText(board()))).quick.length), 8);
+});
+
+test('turning the phone to landscape and back keeps the position in the quick list', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }), page = await ctx.newPage();
+  await page.goto(base + '/');
+  await quickBoard(page, 9, 8);
+  await page.evaluate(() => { document.querySelector('.rows').scrollTop = 120; });
+  await page.waitForFunction(() => S.rows === 120);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.waitForFunction(() => !document.querySelector('.rows.scroll'));
+  await page.waitForTimeout(200); // a late scroll event must not reset the position
+  const s = await listState(page);
+  assert.deepEqual([s.inner, s.page], [false, true]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForFunction(() => document.querySelector('.rows.scroll'));
+  assert.equal((await listState(page)).top, 120);
+  await ctx.close();
+});
+
+test('the scroll rules leave the dialog for a full bingo alone', async () => {
+  const page = await device();
+  await quickBoard(page, 9, 0);
+  await page.evaluate(() => { showWin(); render(); });
+  assert.equal(await page.locator('dialog.win .rows').getAttribute('class'), 'rows');
+});

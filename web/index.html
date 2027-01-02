@@ -393,7 +393,7 @@ function clean(raw) {
       if (!validDay(e.d) || Number(e.d.slice(0, 4)) !== year) continue;
       b.entries[id] = { id, g: e.g, d: e.d, n: str(e.n, LIM.note), m: amount(e.m), at: ts(e.at) };
     }
-    b.quick = (Array.isArray(r.quick) ? r.quick : []).filter((id) => okId(id) && b.goals[id]).slice(0, LIM.quick); b.quickAt = ts(r.quickAt);
+    b.quick = [...new Set(Array.isArray(r.quick) ? r.quick : [])].filter((id) => okId(id) && Object.hasOwn(b.goals, id) && !b.goals[id].gone).slice(0, LIM.quick); b.quickAt = ts(r.quickAt);
     for (const w of Object.keys(r.weeks || {}).slice(0, 60)) if (validDay(w)) b.weeks[w] = ts(r.weeks[w]);
     fixSlots(b);
     out.boards[k] = b;
@@ -495,7 +495,8 @@ function mergeBoard(a, z) {
   if (z.titleAt > a.titleAt) { a.title = z.title; a.titleAt = z.titleAt; }
   if (z.palAt > a.palAt) { a.pal = z.pal; a.palAt = z.palAt; }
   pickLayout(a, z);
-  if (z.quickAt > a.quickAt) { a.quick = z.quick; a.quickAt = z.quickAt; }
+  /* Bei gleicher Zeit gewinnt die längere Liste, danach eine feste Reihenfolge: Eine alte Seite im selben Browser kürzt die Liste, ohne die Zeit zu ändern. */
+  if (z.quickAt > a.quickAt || (z.quickAt === a.quickAt && (z.quick.length - a.quick.length || (z.quick.join() > a.quick.join() ? 1 : -1)) > 0)) { a.quick = z.quick; a.quickAt = z.quickAt; }
   a.quick = a.quick.filter((id) => a.goals[id] && !a.goals[id].gone);
   for (const w in z.weeks) a.weeks[w] = Math.max(a.weeks[w] || 0, z.weeks[w]);
   a.started = a.started || z.started; a.born = Math.min(a.born, z.born);
@@ -681,7 +682,7 @@ function tapTile(p, g, edit) {
 function quickRows(b) {
   const ids = b.quick.filter((id) => b.goals[id] && !b.goals[id].gone && b.goals[id].target > 1);
   if (!ids.length) return h('p', { class: 'hint' }, 'Häufige Zähler kannst du hier mit einem Tipp eintragen. Öffne dazu ein Ziel, tippe auf den Stift und wähle „In der Schnellleiste zeigen“.');
-  return h('div', { class: 'rows', on: { scroll: (e) => { S.rows = e.target.scrollTop; fadeRows(e.target); } } }, ids.map((id) => {
+  return h('div', { class: 'rows', on: { scroll: (e) => { if (e.target.classList.contains('scroll')) S.rows = e.target.scrollTop; fadeRows(e.target); } } }, ids.map((id) => {
     const g = b.goals[id], n = countOf(b, id), day = S.year === thisYear() ? today() : '';
     return h('div', { class: 'row', css: vars(col(b, g)) }, layers('q' + id, Math.min(100, n / g.target * 100), 'x', () => [ic(g.icon, 26, 2.1), h('span', null, g.name), h('span', null, fmt(n) + ' / ' + withU(g.target, g))]),
       h('button', { class: 'open', 'data-k': 'o' + id, 'aria-label': g.name + ', ' + fmt(n) + ' von ' + withU(g.target, g) + ', Karte öffnen', on: { click: () => openCard(id) } }),
@@ -691,7 +692,7 @@ function quickRows(b) {
 /* Die Schnellleiste füllt den Platz, der übrig bleibt, und scrollt darin. Auf dem Handy scrollt stattdessen die ganze Seite,
    wenn weniger als zweieinhalb Zeilen Platz hätten. Am Desktop begrenzt die Spalte rechts die Höhe (aside). */
 function fitRows() {
-  const el = $('.rows'); if (!el) return;
+  const el = $('#app .rows'); if (!el) return; // der Dialog zum vollen Bingo hat auch .rows
   const pc = isPC(), room = innerHeight - el.getBoundingClientRect().top - scrollY - parseFloat(getComputedStyle($('#app')).paddingBottom), fix = pc || room >= 160;
   el.style.maxHeight = fix && !pc ? room + 'px' : '';
   el.classList.toggle('scroll', fix);
