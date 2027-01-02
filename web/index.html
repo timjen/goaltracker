@@ -157,6 +157,18 @@ dialog.card{background:var(--c)}
 .days .d.on{background:var(--ink);color:#fff}
 .days .m{width:100%;height:44px;border-radius:14px;display:flex;align-items:center;justify-content:center}
 .todo{display:flex;flex-direction:column;gap:8px}
+/* Rückblick: Die Karte ist so hoch wie ihr Inhalt und füllt den Bildschirm nicht auf. Reicht die Höhe nicht, geben Symbol, Tage und Liste nach, damit nichts gescrollt werden muss. */
+#app.rv{height:100vh;height:100dvh;min-height:0}
+.rv .body{flex:1;min-height:0;display:flex;flex-direction:column}
+.rv .stack{flex:0 1 auto;min-height:0!important;touch-action:pan-y}
+.rv .week{min-height:0;overflow:hidden}
+.rv .week .mid{flex:0 1 150px;min-height:0}.rv .week .mid svg{height:100%;max-height:118px;width:auto;min-height:0}
+.rv .days .d{height:clamp(44px,9dvh,76px)}.rv .days .m{height:clamp(28px,5dvh,44px)}
+.rv .week .num{font-size:clamp(40px,7dvh,60px)}
+.rv .todo{flex:0 1 auto;min-height:0;overflow-y:auto}.rv .todo button{min-height:clamp(48px,7dvh,62px);flex:none}
+.rv .week.in-l{animation:in-l .22s ease-out}.rv .week.in-r{animation:in-r .22s ease-out}
+@keyframes in-l{from{transform:translateX(36%);opacity:0}}@keyframes in-r{from{transform:translateX(-36%);opacity:0}}
+@media (max-height:700px){.rv .week{padding-top:16px}.rv .week h2{font-size:24px}.rv .week h3{margin-bottom:8px;font-size:17px}.rv .prog{padding-bottom:12px}.rv .head h1{font-size:28px!important}}
 .todo button{min-height:62px;padding:8px 18px;border-radius:20px;background:var(--t);display:flex;align-items:center;gap:14px;text-align:left;font-size:18px;font-weight:700}
 .todo button span{flex:1;min-width:0;overflow-wrap:anywhere}.todo small{font-size:15px}
 .todo [aria-pressed=true]{background:var(--ink);color:#fff}
@@ -940,6 +952,27 @@ function copyYear(a, b) {
 }
 
 /* ---------- Ansicht: Rückblick ---------- */
+/* Wischen mit dem Finger: Die Karte folgt, ab 70 Pixeln blättert sie. Maus und Tastatur nutzen die Knöpfe. */
+function swipe(area, card, turn) {
+  let x0 = 0, y0 = 0, dx = 0, on = false, id = null;
+  const reset = () => { card.style.transition = 'transform .18s'; card.style.transform = ''; };
+  area.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse' || e.target.closest('input')) return; x0 = e.clientX; y0 = e.clientY; dx = 0; on = false; id = e.pointerId; });
+  area.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== id) return;
+    const mx = e.clientX - x0, my = e.clientY - y0;
+    if (!on && Math.abs(mx) > 12 && Math.abs(mx) > 1.5 * Math.abs(my)) { on = true; card.style.transition = 'none'; }
+    if (on) { dx = mx; card.style.transform = 'translateX(' + dx + 'px) rotate(' + dx / 40 + 'deg)'; }
+  });
+  const up = (e) => {
+    if (e.pointerId !== id) return; id = null;
+    if (!on) return;
+    // Ein Wischen, das auf einem Knopf endet, soll ihn nicht auslösen.
+    const kill = (c) => { c.stopPropagation(); c.preventDefault(); };
+    area.addEventListener('click', kill, { capture: true, once: true }); setTimeout(() => area.removeEventListener('click', kill, true), 400);
+    if (Math.abs(dx) < 70 || turn(Math.sign(dx)) === false) reset();
+  };
+  area.addEventListener('pointerup', up); area.addEventListener('pointercancel', (e) => { if (e.pointerId === id) { id = null; if (on) reset(); } });
+}
 function viewReview() {
   const b = board(), lim = maxDay(S.year);
   if (!lim) return [head('Deine Woche', String(S.year), ''), h('main', null, h('p', null, 'Dieses Bingo startet am 1. Januar ' + S.year + '.'))];
@@ -947,7 +980,7 @@ function viewReview() {
   if (!S.list || S.listWk !== wk + S.year) { S.list = live(b).filter((g) => g.target > 1 && !isDone(b, g)).map((g) => g.id); S.listWk = wk + S.year; S.open1 = live(b).filter((g) => g.target === 1 && !isDone(b, g)).map((g) => g.id); }
   const list = S.list.filter((id) => b.goals[id] && !b.goals[id].gone), once = S.open1.filter((id) => b.goals[id] && !b.goals[id].gone), n = list.length + 1;
   S.rev = Math.max(0, Math.min(n - 1, S.rev));
-  const go = (k) => { S.rev = k; render(); scrollTo(0, 0); }, sw = (w) => { S.week = w; S.list = null; S.rev = 0; render(); };
+  const go = (k) => { S.revIn = k > S.rev ? 'in-l' : 'in-r'; S.rev = k; render(); S.revIn = ''; scrollTo(0, 0); }, sw = (w) => { S.week = w; S.list = null; S.rev = 0; render(); };
   const top = h('div', { class: 'top-pc' }, h('header', { class: 'head', css: { 'padding-bottom': '8px' } }, h('h1', { css: { 'font-size': '32px', 'line-height': '1.1', 'letter-spacing': '-.03em' } }, 'Deine Woche'), h('div', { class: 'r' }, h('b', null, (S.rev + 1) + ' von ' + n))), nav());
   const bar = h('div', { class: 'sw', css: { margin: '0 0 8px -6px', 'font-weight': '500' } }, h('button', { 'data-k': 'wp', 'aria-label': 'Vorige Woche', disabled: wk <= first, on: { click: () => sw(add(wk, -7)) } }, ui('left', 22)), h('span', { 'aria-live': 'polite' }, dm(wk) + ' bis ' + dm(end)), h('button', { 'data-k': 'wn', 'aria-label': 'Nächste Woche', disabled: add(wk, 7) > lim, on: { click: () => sw(add(wk, 7)) } }, ui('right', 22)));
   const prog = h('div', { class: 'prog', role: 'img', 'aria-label': 'Karte ' + (S.rev + 1) + ' von ' + n }, Array.from({ length: n }, (_, k) => h('i', { class: k <= S.rev ? 'on' : null })));
@@ -971,7 +1004,10 @@ function viewReview() {
       once.length ? h('div', { class: 'todo' }, once.map((id) => { const g = b.goals[id], e = entriesOf(b, id)[0]; return h('button', { 'data-k': 'x' + id, 'aria-pressed': String(!!e), on: { click: () => { if (e) dropEntry(e.id); else addEntry(id, end < lim ? end : lim, ''); render(); } } }, ic(g.icon, 26, 2.1), h('span', null, g.name), h('small', null, e ? 'Geschafft!' : 'Offen')); })) : h('p', { css: { margin: '0 8px', 'font-weight': '500' } }, 'Alles eingetragen. Bis nächste Woche!'),
       h('div', { class: 'pair', css: { 'margin-top': 'auto', 'padding-top': '18px' } }, h('button', { class: 'btn alt', 'data-k': 'rb', disabled: S.rev === 0, on: { click: () => go(S.rev - 1) } }, 'Zurück'), h('button', { class: 'btn', 'data-k': 'rn', css: { 'font-size': '20px', 'font-weight': '800' }, on: { click: () => { b.weeks[wk] = Date.now(); touch(); S.tab = 'bingo'; S.week = ''; S.list = null; S.rev = 0; render(); scrollTo(0, 0); toast('Rückblick erledigt'); } } }, 'Fertig')));
   }
-  return [top, h('div', { class: 'body' }, h('div', { class: 'wk' }, bar, prog), h('main', { class: 'stack', css: { '--next': next } }, body))];
+  if (S.revIn) body.classList.add(S.revIn);
+  const stack = h('main', { class: 'stack', css: { '--next': next } }, body);
+  swipe(stack, body, (dir) => { if (dir > 0 && S.rev > 0) go(S.rev - 1); else if (dir < 0 && S.rev < n - 1) go(S.rev + 1); else return false; });
+  return [top, h('div', { class: 'body' }, h('div', { class: 'wk' }, bar, prog), stack)];
 }
 
 /* ---------- Ansicht: Mehr ---------- */
@@ -992,7 +1028,7 @@ const FAQ = [
     'In die Schnellleiste kommt ein Ziel, wenn du es öffnest, auf den Stift tippst und „In der Schnellleiste zeigen“ wählst.'] },
   { id: 'rueckblick', q: 'Was zeigt der Rückblick?', img: 'rueckblick', alt: 'Der Wochenrückblick', a: [
     'Der Rückblick geht eine Woche Ziel für Ziel durch. Bei Zählern fragt er, an welchen Tagen du dran warst, bei einmaligen Zielen, ob du eins geschafft hast. So trägst du nach, was unter der Woche liegen geblieben ist.',
-    'Ist die letzte Woche noch offen, erinnert dich ein Hinweis über dem Bingo daran. Mit „Vorige Woche“ und „Nächste Woche“ blätterst du durch das Jahr.'] },
+    'Zur nächsten Karte kommst du mit „Weiter“ oder indem du nach links wischst, zurück mit „Zurück“ oder nach rechts. Ist die letzte Woche noch offen, erinnert dich ein Hinweis über dem Bingo daran. Mit den Pfeilen neben dem Datum blätterst du durch die Wochen des Jahres.'] },
   { id: 'groesse', q: 'Kann ich Größe und Freifelder ändern?', a: [
     'Ja, bis zum ersten Eintrag. In der Einrichtung wählst du 3×3, 4×4 oder 5×5. Unter „Freifelder“ machst du leere Felder per Tipp zu Sternen oder Sterne wieder zu Feldern. Ein Freifeld zählt nicht als Ziel.',
     'Nach dem ersten Eintrag bleiben Größe und Freifelder, wie sie sind. So gehen keine Einträge verloren.'] },
@@ -1442,6 +1478,7 @@ function render() {
   S.setup = setup;
   if (S.tab !== 'rueckblick') S.list = null;
   const v = S.faq ? viewFaq() : setup ? viewSetup() : S.tab === 'rueckblick' ? viewReview() : S.tab === 'mehr' ? (S.faq ? viewFaq() : viewMore()) : viewBingo();
+  app.classList.toggle('rv', !setup && !S.faq && S.tab === 'rueckblick');
   app.style.paddingBottom = setup && !S.faq ? 'calc(20px + env(safe-area-inset-bottom))' : '';
   document.title = setup ? 'Goaltracker einrichten' : b.title + ' · Goaltracker';
   keep(app, () => app.replaceChildren(...[v].flat(Infinity).filter((x) => x && x.nodeType)));

@@ -377,3 +377,56 @@ test('another day can be chosen in the card on desktop and phone', async () => {
     await ctx.close();
   }
 });
+
+// Two counters and open one-off goals: three review cards.
+const reviewBoard = (page) => page.evaluate(() => {
+  const b = board(); b.started = true; S.setup = false;
+  b.goals.g1aaaaaaaa = { id: 'g1aaaaaaaa', pos: 0, name: 'Laufen', unit: 'km', step: 5, target: 500, color: 0, icon: 'footprints', at: 1 };
+  b.goals.g2aaaaaaaa = { id: 'g2aaaaaaaa', pos: 1, name: 'Sport', unit: '', step: 1, target: 80, color: 1, icon: 'dumbbell', at: 1 };
+  for (let i = 0; i < 6; i++) b.goals['o' + i + 'aaaaaaaa'] = { id: 'o' + i + 'aaaaaaaa', pos: 2 + i, name: 'Einmal ' + i, unit: '', step: 1, target: 1, color: 2, icon: 'star', at: 1 };
+  save(); S.tab = 'rueckblick'; S.rev = 0; render();
+});
+// A finger moving sideways over the card, as pointer events of type touch.
+const wipe = (page, dx, at = '.week h2') => page.evaluate(({ dx, at }) => {
+  const el = document.querySelector(at), r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+  const ev = (type, px) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 7, pointerType: 'touch', clientX: px, clientY: y }));
+  ev('pointerdown', x); for (let i = 1; i <= 5; i++) ev('pointermove', x + dx * i / 5); ev('pointerup', x + dx);
+}, { dx, at });
+
+test('the review turns its cards by swiping, short moves and the last card stay', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }), page = await ctx.newPage();
+  await page.goto(base + '/');
+  await reviewBoard(page);
+  const rev = () => page.evaluate(() => S.rev);
+  await wipe(page, -120); assert.equal(await rev(), 1, 'left: next card');
+  await wipe(page, -40); assert.equal(await rev(), 1, 'a short move does not turn');
+  await wipe(page, 120); assert.equal(await rev(), 0, 'right: previous card');
+  await wipe(page, 120); assert.equal(await rev(), 0, 'nothing before the first card');
+  await wipe(page, -120); await wipe(page, -120); assert.equal(await rev(), 2);
+  await wipe(page, -120); assert.equal(await rev(), 2, 'the last card is only finished with the button');
+  assert.equal(await page.evaluate(() => S.tab), 'rueckblick');
+  // A swipe that ends on a button does not press it, a tap afterwards does.
+  await wipe(page, 120, '[data-k=rn]'); assert.equal(await rev(), 1);
+  await page.waitForTimeout(450);
+  await page.locator('[data-k=rn]').click(); assert.equal(await rev(), 2);
+  await ctx.close();
+});
+
+test('review cards fit the screen without scrolling', async () => {
+  for (const [w, hh] of [[360, 640], [375, 667], [412, 790], [412, 870], [412, 925], [1280, 800], [1366, 650], [1440, 1000]]) {
+    const ctx = await browser.newContext({ viewport: { width: w, height: hh }, isMobile: w < 900, hasTouch: w < 900 }), page = await ctx.newPage();
+    await page.goto(base + '/');
+    await reviewBoard(page);
+    for (let k = 0; k < 3; k++) {
+      const r = await page.evaluate((k) => {
+        S.rev = k; render();
+        // compact: no empty space that only fills the screen, at most padding and gaps.
+        const c = document.querySelector('.week').getBoundingClientRect(), p = document.querySelector('.week .pair').getBoundingClientRect(), nav = document.querySelector('.nav');
+        const navTop = getComputedStyle(nav).position === 'fixed' ? nav.getBoundingClientRect().top : innerHeight;
+        return { over: document.scrollingElement.scrollHeight - innerHeight, buttons: p.bottom <= c.bottom, nav: c.bottom <= navTop, wide: Math.abs(c.width - document.querySelector('.wk').getBoundingClientRect().width) < 2, compact: c.height - (p.bottom - document.querySelector('.week h2').getBoundingClientRect().top) <= 70 };
+      }, k);
+      assert.deepEqual(r, { over: 0, buttons: true, nav: true, wide: true, compact: true }, w + 'x' + hh + ' card ' + (k + 1));
+    }
+    await ctx.close();
+  }
+});
